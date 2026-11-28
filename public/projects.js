@@ -75,15 +75,23 @@ draw();
 
 const NS='http://www.w3.org/2000/svg';
 const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
-// market stats: transactions by year (full years, current year to date), split open market vs new, with a planning region breakdown
+// market stats and price chart, driven by three dropdown filters (year, region, sale type)
 (function(){
   const M=window.MSTATS, box=$('pjStats'); if(!M||!box) return;
-  const MIN_N=8, ys=Object.keys(M.years).sort(), CUR=String(M.year);
-  let yr=CUR, ty='all'; // ty: all | open | new
+  const MIN_N=8, ys=Object.keys(M.years).sort(), CUR=String(M.year), REGS=M.years[CUR].region.map(r=>r[0]);
+  let yr='all', ty='all'; // yr: 'all' or a year string; ty: all | open | new; region state is the shared `reg`
   const nw=y=>M.years[y].new, op=y=>M.years[y].resale+M.years[y].sub;
   const cnt=(n,o)=>ty==='new'?n:ty==='open'?o:n+o;
   const TL={all:'',open:' (open market)',new:' (new sales)'};
   const per=y=>y===CUR?'1 Jan to '+M.to+' '+y:'1 Jan to 31 Dec '+y;
+  // filters (built once)
+  const fl=mk('div','mfilters');
+  const sel=(label,id,opts,onch)=>{const w=mk('label','mf');w.append(mk('span','',label));const s=document.createElement('select');s.id=id;opts.forEach(o=>{const e=mk('option','',o[1]);e.value=o[0];s.append(e)});s.onchange=()=>onch(s.value);w.append(s);fl.append(w);return s};
+  const sYear=sel('Year','mfYear',[['all','All years ('+ys[0]+' to now)']].concat(ys.slice().reverse().map(y=>[y,y===CUR?y+' (to '+M.to+')':y])),v=>{yr=v;render()});
+  const sReg=sel('Region','mfReg',[['','All regions']].concat(REGS.map(r=>[r,r])),v=>{reg=v;shown=12;$('pjRegion').value=reg;draw();render()});
+  const sTy=sel('Sale type','mfTy',[['all','New and open market'],['open','Open market only'],['new','New sales only']],v=>{ty=v;render()});
+  box.append(fl);
+  const body=mk('div','mbody'); box.append(body);
   function segs(track,n,o,scale,pickYear){
     [['open',o,'mo'],['new',n,'mn']].forEach(p=>{
       if(ty!=='all'&&ty!==p[0]) return;
@@ -96,32 +104,27 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     });
   }
   function render(){
-    box.textContent='';
-    const Yv=M.years[yr], total=cnt(nw(yr),op(yr));
-    box.append(mk('div','eyebrow','Transactions, '+(yr===CUR?yr+' so far':yr)+TL[ty]));
+    sYear.value=yr; sReg.value=reg||''; sTy.value=ty;
+    const sy=yr==='all'?CUR:yr;   // the numbers panel needs one year: the chosen one, else the current year
+    body.textContent='';
+    const Yv=M.years[sy], total=cnt(nw(sy),op(sy));
+    body.append(mk('div','eyebrow','Transactions, '+(sy===CUR?sy+' so far':sy)+TL[ty]));
     const top=mk('div','mtop'), big=mk('div','mbig');
-    big.append(mk('b','',num(total)),mk('span','','private condo and apartment sales, '+per(yr)));
-    top.append(big);box.append(top);
-    // type filter
-    const tp=mk('div','mtype'); tp.setAttribute('role','group');tp.setAttribute('aria-label','Sale type');
-    [['all','All sales'],['open','Open market'],['new','New sales']].forEach(p=>{const b=mk('button','pjchip'+(ty===p[0]?' on':''),p[1]);b.type='button';
-      if(p[0]==='open')b.prepend(mk('i','sw mo'));if(p[0]==='new')b.prepend(mk('i','sw mn'));
-      b.onclick=()=>{ty=p[0];render()};tp.append(b)});
-    box.append(tp);
-    // year bars (2024 and 2025 are full years)
+    big.append(mk('b','',num(total)),mk('span','','private condo and apartment sales, '+per(sy)));
+    top.append(big);body.append(top);
+    // transactions by year, 2017 to now
     const sc=Math.max.apply(null,ys.map(y=>cnt(nw(y),op(y)))), bars=mk('div','mbars');
     ys.forEach(y=>{
       const r=mk('div','mrow pick'+(y===yr?' cur':'')), t=mk('div','mtrack');
-      r.setAttribute('role','button'); r.tabIndex=0; r.title='Show '+y+' by planning region';
-      r.onclick=()=>{yr=y;render()}; r.onkeydown=e=>{if(e.key==='Enter'){yr=y;render()}};
+      r.setAttribute('role','button'); r.tabIndex=0; r.title='Show '+y+(y===yr?' (tap again for all years)':'');
+      const go=()=>{yr=(yr===y?'all':y);render()}; r.onclick=go; r.onkeydown=e=>{if(e.key==='Enter')go()};
       segs(t,nw(y),op(y),sc,y);
       r.append(mk('span','my',y===CUR?y+' YTD':y),t,mk('b','',num(cnt(nw(y),op(y)))));bars.append(r);
     });
-    box.append(bars);
-    box.append(mk('p','fine','Tap a year to see it by planning region. Tap the tan or blue part of a bar to show only open market (resale and sub sales) or only new sales; tap again to show both. 2024 and 2025 are full calendar years, '+CUR+' runs to '+M.to+'.'));
-    box.append(mk('p','fine','New sales '+num(nw(yr))+' · open market '+num(op(yr))+' ('+num(Yv.resale)+' resale, '+num(Yv.sub)+' sub sales). Executive condominiums and landed homes are not included. Source: URA.'));
-    // regions for the chosen year
-    const rg=mk('div','mreg');rg.append(mk('h4','',yr+' by planning region'+TL[ty]),mk('p','fine','Tap a region to see its price range (top end, median, bottom end) in the chart above and filter the project table below.'));
+    body.append(bars);
+    body.append(mk('p','fine','Tap a year to focus on it, or the tan or blue part of a bar to show only open market (resale and sub sales) or only new sales. Earlier years are full calendar years, '+CUR+' runs to '+M.to+'.'));
+    body.append(mk('p','fine',(sy===CUR?sy+' so far: ':sy+': ')+'new sales '+num(nw(sy))+' · open market '+num(op(sy))+' ('+num(Yv.resale)+' resale, '+num(Yv.sub)+' sub sales). Executive condominiums and landed homes are not included. Source: URA.'));
+    const rg=mk('div','mreg');rg.append(mk('h4','',sy+' by planning region'+TL[ty]),mk('p','fine','Tap a region to see its price range in the chart below and filter the project table.'));
     const rm=Math.max.apply(null,Yv.region.map(r=>cnt(r[1],r[2])))||1;
     Yv.region.forEach(r=>{
       const row=mk('div','mrow pick'+(reg===r[0]?' sel':'')),t=mk('div','mtrack');
@@ -131,33 +134,35 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       segs(t,r[1],r[2],rm);
       row.append(mk('span','my',r[0]),t,mk('b','',num(cnt(r[1],r[2]))));row.title=r[0]+': '+num(r[2])+' open market, '+num(r[1])+' new';rg.append(row);
     });
-    box.append(rg);
+    body.append(rg);
     box.hidden=false;
     market();
   }
-  // price chart that follows the stats: all regions for the chosen year, or one region's top end, median and bottom end
+  // price chart: no filters = year by year median psf per region since 2017; a year gives months; a region gives top end, median and bottom end
   const RC={'Central':'#946a22','West':'#1f6fb2','East':'#2f8f5b','North-East':'#a4442f','North':'#7b4fb0'};
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function market(){
     const card=$('mkCard'), host=$('mkSvg'); if(!card||!M.psf) return;
-    const data=M.psf[yr][ty], regs=Object.keys(data), one=reg&&data[reg]?[reg]:null;
+    const yearly=yr==='all', data=yearly?M.yearly[ty]:M.psf[yr][ty], regs=Object.keys(data), one=reg&&data[reg]?[reg]:null;
+    const N=data[regs[0]].length, LAB=yearly?Array.from({length:N},(_,i)=>String(M.from+i)):MON, scope=yearly?M.from+' to '+CUR:yr;
     card.hidden=false; host.textContent=''; $('mkTip').hidden=true;
-    $('mkTitle').textContent=one?reg+' Region price range, '+yr+TL[ty]:'Price per sq ft by planning region, '+yr+TL[ty];
-    $('mkSub').textContent=one?'Top end, median and bottom end of price per sq ft, by month':'Median price per sq ft by month, one line per region';
+    $('mkTitle').textContent=one?reg+' Region price range, '+scope+TL[ty]:'Price per sq ft by planning region, '+scope+TL[ty];
+    $('mkSub').textContent=(one?'Top end, median and bottom end of price per sq ft, ':'Median price per sq ft, one line per region, ')+(yearly?'year by year':'by month');
     const lg=$('mkLegend'); lg.textContent='';
-    const sw=(c,t,dash)=>{const s=mk('span'),i=mk('i','lg line');i.style.background=c;if(dash)i.style.opacity=.55;s.append(i,document.createTextNode(t));lg.append(s)};
+    const sw=(c,t)=>{const s=mk('span'),i=mk('i','lg line');i.style.background=c;s.append(i,document.createTextNode(t));lg.append(s)};
     const lines=one?[['Top end (90th percentile)','#1f6fb2',2,'5 4',2],['Median','#946a22',3,null,1],['Bottom end (10th percentile)','#7d7a72',2,'5 4',0]].map(l=>({n:l[0],c:l[1],w:l[2],d:l[3],v:data[reg].map(x=>x?x[l[4]]:null)})):regs.map(r=>({n:r,c:RC[r],w:2.4,d:null,v:data[r].map(x=>x?x[1]:null)}));
     lines.forEach(l=>sw(l.c,l.n));
     const vals=[].concat.apply([],lines.map(l=>l.v)).filter(v=>v!=null);
     if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
-    const W=Math.max(300,host.clientWidth||340), H=W<520?300:340, ml=46, mr=12, mt=10, mb=26, pw=W-ml-mr, ph=H-mt-mb, N=12;
+    const W=Math.max(300,host.clientWidth||340), H=W<520?300:340, ml=46, mr=12, mt=10, mb=26, pw=W-ml-mr, ph=H-mt-mb;
     let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); const pad=(hi-lo)*.08||100, step=[100,200,250,500,1000].find(x=>x>=(hi-lo+2*pad)/4)||1000;
     lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
     const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph;
     const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img','aria-label':$('mkTitle').textContent},host); svg.style.display='block';
     for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#6b6962'},svg);tx.textContent='$'+num(v)}
-    for(let i=0;i<N;i++){if(W>=520||i%2===0){const tx=sv('text',{x:X(i),y:H-8,'text-anchor':'middle','font-size':11,fill:'#6b6962'},svg);tx.textContent=MON[i]}}
-    if(one){ // shaded band between bottom end and top end
+    const every=yearly?(W<520?2:1):(W<520?2:1);
+    for(let i=0;i<N;i++){if(i%every===0){const tx=sv('text',{x:X(i),y:H-8,'text-anchor':'middle','font-size':11,fill:'#6b6962'},svg);tx.textContent=yearly&&W<520?"'"+LAB[i].slice(2):LAB[i]}}
+    if(one){
       let top='',bot=[];data[reg].forEach((x,i)=>{if(x){top+=(top?'L':'M')+X(i)+' '+Y(x[2]);bot.push([X(i),Y(x[0])])}});
       if(bot.length>1) sv('path',{d:top+bot.reverse().map(p=>'L'+p[0]+' '+p[1]).join('')+'Z',fill:'#1f6fb2',opacity:.08},svg);
     }
@@ -169,16 +174,16 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     const show=ev=>{
       const b=svg.getBoundingClientRect(), px=(ev.clientX-b.left)*(W/b.width), i=Math.min(N-1,Math.max(0,Math.floor((px-ml)/(pw/N))));
       guide.setAttribute('x1',X(i));guide.setAttribute('x2',X(i));guide.setAttribute('opacity',1);
-      tip.textContent='';tip.append(mk('b','',MON[i]+' '+yr));
+      tip.textContent='';tip.append(mk('b','',yearly?(LAB[i]===CUR?LAB[i]+' (to '+M.to+')':LAB[i]):MON[i]+' '+yr));
       lines.forEach(l=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
       const cnt2=one?(data[reg][i]?data[reg][i][3]:0):regs.reduce((a,r)=>a+(data[r][i]?data[r][i][3]:0),0);
-      tip.append(mk('div','pjtl muted',(one?'Sales that month: ':'Sales in regions shown: ')+num(cnt2)));
+      tip.append(mk('div','pjtl muted',(one?'Sales: ':'Sales in the regions shown: ')+num(cnt2)));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
       tip.style.left=Math.max(4,Math.min(cb.width-tw-4,x-tw/2))+'px';tip.style.top=(b.top-cb.top+6)+'px';
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent=(one?'Top end and bottom end are the 90th and 10th percentile of sold psf in the month: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. ':'')+'Months with fewer than '+MIN_N+' sales are left blank. Condos and apartments only. Tap a year, a region or a colour in the bars above to change this chart.';
+    $('mkNote').textContent=(one?'Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. ':'')+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Condos and apartments only. Use the filters at the top to change this chart.';
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;
