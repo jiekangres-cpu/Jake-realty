@@ -87,7 +87,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
   // filters (built once)
   const fl=mk('div','mfilters');
   const sel=(label,id,opts,onch)=>{const w=mk('label','mf');w.append(mk('span','',label));const s=document.createElement('select');s.id=id;opts.forEach(o=>{const e=mk('option','',o[1]);e.value=o[0];s.append(e)});s.onchange=()=>onch(s.value);w.append(s);fl.append(w);return s};
-  const sYear=sel('Year','mfYear',[['all','All years ('+ys[0]+' to now)']].concat(ys.slice().reverse().map(y=>[y,y===CUR?y+' (to '+M.to+')':y])),v=>{yr=v;render()});
+  const sYear=sel('Year','mfYear',[['all','All years']].concat(ys.slice().reverse().map(y=>[y,y===CUR?y+' (to '+M.to+')':y])),v=>{yr=v;render()});
   const sReg=sel('Region','mfReg',[['','All regions']].concat(REGS.map(r=>[r,r])),v=>{reg=v;shown=12;$('pjRegion').value=reg;draw();render()});
   const sTy=sel('Sale type','mfTy',[['all','New and open market'],['open','Open market only'],['new','New sales only']],v=>{ty=v;render()});
   box.append(fl);
@@ -154,7 +154,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     lines.forEach(l=>sw(l.c,l.n));
     const vals=[].concat.apply([],lines.map(l=>l.v)).filter(v=>v!=null);
     if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
-    const W=Math.max(300,host.clientWidth||340), H=W<520?300:340, ml=46, mr=12, mt=10, mb=26, pw=W-ml-mr, ph=H-mt-mb;
+    const W=Math.max(300,host.clientWidth||340), H=W<520?300:W>=560?460:340, ml=46, mr=12, mt=10, mb=26, pw=W-ml-mr, ph=H-mt-mb;
     let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); const pad=(hi-lo)*.08||100, step=[100,200,250,500,1000].find(x=>x>=(hi-lo+2*pad)/4)||1000;
     lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
     const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph;

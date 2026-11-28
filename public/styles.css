@@ -413,3 +413,12 @@ i.sw{display:inline-block;width:10px;height:10px;border-radius:2px}
 .mf span{font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
 .mf select{font:inherit;font-size:.95rem;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
 @media(max-width:520px){.mf{min-width:100%}}
+
+/* projects page: landscape dashboard on desktop (volumes left, chart right) */
+@media(min-width:1000px){
+.wide .wrap{max-width:1360px}
+.pjdash{display:grid;grid-template-columns:minmax(360px,5fr) minmax(0,7fr);gap:20px;align-items:start;margin:22px 0 14px}
+.pjdash .mstats{margin:0}
+.pjdash .chartcard{margin:0;position:sticky;top:76px}
+.pjdash .mrow{grid-template-columns:70px 1fr 54px}
+}

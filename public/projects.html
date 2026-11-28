@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Project by Project Analysis | Jake Yeo</title>
 <meta name="description" content="Asking vs sold price per sq ft for 500+ large Singapore condos, with price and volume charts by project, district and region.">
-<link rel="stylesheet" href="styles.css?v=20261146">
+<link rel="stylesheet" href="styles.css?v=20261148">
 <script src="config.js"></script>
 </head>
-<body>
+<body class="wide">
 <header class="nav"><div class="wrap">
   <a class="logo" href="index.html">JAKE <span>YEO</span></a>
   <nav class="mnav"><a class="btn ghost sm" href="index.html#projects">Back</a> <a class="btn sm" href="index.html#qualify">Check my options</a></nav>
@@ -18,6 +18,7 @@
   <div class="eyebrow rv in">All private projects</div>
   <h2 class="rv in">Project by project analysis</h2>
   <p class="lead rv in" style="margin-bottom:0">Pick any of the <span id="pjN">2,790</span> existing private projects, condos, executive condominiums and landed estates, to see its price per sq ft against its district and planning region, with the volume of new and open market sales behind it.</p>
+  <div class="pjdash">
   <div class="mstats rv in" id="pjStats" hidden></div>
   <div class="chartcard pjchart rv in" id="mkCard" hidden>
     <div class="pjch"><div><h3 id="mkTitle"></h3><p class="fine" id="mkSub" style="margin:2px 0 0"></p></div></div>
@@ -25,6 +26,7 @@
     <div id="mkSvg" class="pjsvg"></div>
     <div id="mkTip" class="tip" hidden></div>
     <p class="fine" id="mkNote" style="margin:6px 4px 4px"></p>
+  </div>
   </div>
   <div class="pjfind rv in"><label for="pjFind">Find a project</label><input type="search" id="pjFind" placeholder="Type a condo name, e.g. Treasure at Tampines" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pjFindList"><ul id="pjFindList" role="listbox" hidden></ul></div>
   <div class="chartcard pjchart rv in" id="pjChartCard">
