@@ -89,7 +89,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
   const sel=(label,id,opts,onch)=>{const w=mk('label','mf');w.append(mk('span','',label));const s=document.createElement('select');s.id=id;opts.forEach(o=>{const e=mk('option','',o[1]);e.value=o[0];s.append(e)});s.onchange=()=>onch(s.value);w.append(s);fl.append(w);return s};
   const sYear=sel('Year','mfYear',[['all','All years']].concat(ys.slice().reverse().map(y=>[y,y===CUR?y+' (to '+M.to+')':y])),v=>{yr=v;render()});
   const sReg=sel('Region','mfReg',[['','All regions']].concat(REGS.map(r=>[r,r])),v=>{reg=v;shown=12;$('pjRegion').value=reg;draw();render()});
-  const sTy=sel('Sale type','mfTy',[['all','New and open market'],['open','Open market only'],['new','New sales only']],v=>{ty=v;render()});
+  const sTy=sel('Sale type','mfTy',[['all','All sales'],['open','Open market only'],['new','New sales only']],v=>{ty=v;render()});
   box.append(fl);
   const body=mk('div','mbody'); box.append(body);
   function segs(track,n,o,scale,pickYear){
@@ -138,52 +138,77 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     box.hidden=false;
     market();
   }
-  // price chart: no filters = year by year median psf per region since 2017; a year gives months; a region gives top end, median and bottom end
-  const RC={'Central':'#946a22','West':'#1f6fb2','East':'#2f8f5b','North-East':'#a4442f','North':'#7b4fb0'};
+  // price chart: 10th, 50th and 90th percentile of sold psf from 2017 to now (months when a year is picked), volumes underneath
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function market(){
     const card=$('mkCard'), host=$('mkSvg'); if(!card||!M.psf) return;
-    const yearly=yr==='all', data=yearly?M.yearly[ty]:M.psf[yr][ty], regs=Object.keys(data), one=reg&&data[reg]?[reg]:null;
-    const N=data[regs[0]].length, LAB=yearly?Array.from({length:N},(_,i)=>String(M.from+i)):MON, scope=yearly?M.from+' to '+CUR:yr;
+    const R=reg||'All', yearly=yr==='all', src=t=>(yearly?M.yearly[t]:M.psf[yr][t])[R], data=src(ty);
+    const N=data.length, LAB=yearly?Array.from({length:N},(_,i)=>String(M.from+i)):MON, scope=yearly?M.from+' to '+CUR:yr;
     card.hidden=false; host.textContent=''; $('mkTip').hidden=true;
-    $('mkTitle').textContent=one?reg+' Region price range, '+scope+TL[ty]:'Price per sq ft by planning region, '+scope+TL[ty];
-    $('mkSub').textContent=(one?'Top end, median and bottom end of price per sq ft, ':'Median price per sq ft, one line per region, ')+(yearly?'year by year':'by month');
+    const rn=reg?reg+' Region':'All regions';
+    $('mkTitle').textContent='Price per sq ft, '+rn+', '+scope+TL[ty];
+    $('mkSub').textContent='Bottom end (10th percentile), median and top end (90th percentile) of sold psf, '+(yearly?'year by year':'by month')+', with the number of sales underneath';
+    const lines=[['Top end (90th percentile)','#1f6fb2',2,'5 4',2],['Median','#946a22',3,null,1],['Bottom end (10th percentile)','#7d7a72',2,'5 4',0]].map(l=>({n:l[0],c:l[1],w:l[2],d:l[3],v:data.map(x=>x[3]>=MIN_N?x[l[4]]:null)}));
     const lg=$('mkLegend'); lg.textContent='';
-    const sw=(c,t)=>{const s=mk('span'),i=mk('i','lg line');i.style.background=c;s.append(i,document.createTextNode(t));lg.append(s)};
-    const lines=one?[['Top end (90th percentile)','#1f6fb2',2,'5 4',2],['Median','#946a22',3,null,1],['Bottom end (10th percentile)','#7d7a72',2,'5 4',0]].map(l=>({n:l[0],c:l[1],w:l[2],d:l[3],v:data[reg].map(x=>x?x[l[4]]:null)})):regs.map(r=>({n:r,c:RC[r],w:2.4,d:null,v:data[r].map(x=>x?x[1]:null)}));
-    lines.forEach(l=>sw(l.c,l.n));
+    lines.forEach(l=>{const s=mk('span'),i=mk('i','lg line');i.style.background=l.c;s.append(i,document.createTextNode(l.n));lg.append(s)});
+    [['Open market sales','#e2cf9c','open'],['New sales','#4a6a9c','new']].forEach(p=>{if(ty!=='all'&&ty!==p[2])return;const s=mk('span'),i=mk('i','lg sq');i.style.background=p[1];s.append(i,document.createTextNode(p[0]));lg.append(s)});
     const vals=[].concat.apply([],lines.map(l=>l.v)).filter(v=>v!=null);
-    if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
-    const W=Math.max(300,host.clientWidth||340), H=W<520?300:W>=560?460:340, ml=46, mr=12, mt=10, mb=26, pw=W-ml-mr, ph=H-mt-mb;
+    if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';facs();return}
+    const vo=ty==='new'?data.map(()=>0):src('open').map(x=>x[3]), vn=ty==='open'?data.map(()=>0):src('new').map(x=>x[3]), vmax=Math.max.apply(null,vo.map((o,i)=>o+vn[i]))||1;
+    const W=Math.max(300,host.clientWidth||340), wide=W>=560, vh=wide?84:64, H=(W<520?300:wide?400:340)+vh+22, ml=46, mr=12, mt=10, mb=24, ph=H-mt-mb-vh-22, pw=W-ml-mr, vt=mt+ph+22+ (mb-24);
     let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); const pad=(hi-lo)*.08||100, step=[100,200,250,500,1000].find(x=>x>=(hi-lo+2*pad)/4)||1000;
     lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
-    const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph;
+    const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph, bw=Math.min(34,pw/N*.62);
     const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img','aria-label':$('mkTitle').textContent},host); svg.style.display='block';
     for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#6b6962'},svg);tx.textContent='$'+num(v)}
-    const every=yearly?(W<520?2:1):(W<520?2:1);
-    for(let i=0;i<N;i++){if(i%every===0){const tx=sv('text',{x:X(i),y:H-8,'text-anchor':'middle','font-size':11,fill:'#6b6962'},svg);tx.textContent=yearly&&W<520?"'"+LAB[i].slice(2):LAB[i]}}
-    if(one){
-      let top='',bot=[];data[reg].forEach((x,i)=>{if(x){top+=(top?'L':'M')+X(i)+' '+Y(x[2]);bot.push([X(i),Y(x[0])])}});
-      if(bot.length>1) sv('path',{d:top+bot.reverse().map(p=>'L'+p[0]+' '+p[1]).join('')+'Z',fill:'#1f6fb2',opacity:.08},svg);
+    // volume bars (stacked open market + new)
+    const vy=v=>vt+vh-v/vmax*vh;
+    sv('line',{x1:ml,x2:W-mr,y1:vt+vh,y2:vt+vh,stroke:'#d8d2c4','stroke-width':1},svg);
+    for(let i=0;i<N;i++){
+      let h1=vo[i]/vmax*vh, h2=vn[i]/vmax*vh;
+      if(h1) sv('rect',{x:X(i)-bw/2,y:vt+vh-h1,width:bw,height:h1,fill:'#e2cf9c'},svg);
+      if(h2) sv('rect',{x:X(i)-bw/2,y:vt+vh-h1-h2,width:bw,height:h2,fill:'#4a6a9c'},svg);
+      const tx=sv('text',{x:X(i),y:H-6,'text-anchor':'middle','font-size':11,fill:'#6b6962'},svg);tx.textContent=yearly&&W<520?"'"+LAB[i].slice(2):(W<520&&!yearly&&i%2?'':LAB[i]);
     }
+    const vl=sv('text',{x:ml-6,y:vt+9,'text-anchor':'end','font-size':10,fill:'#6b6962'},svg);vl.textContent=num(vmax);
+    const vl0=sv('text',{x:ml-6,y:vt+vh,'text-anchor':'end','font-size':10,fill:'#6b6962'},svg);vl0.textContent='0';
+    // band between 10th and 90th percentile, then the lines
+    let top='',bot=[];lines[0].v.forEach((v,i)=>{const b=lines[2].v[i];if(v!=null&&b!=null){top+=(top?'L':'M')+X(i)+' '+Y(v);bot.push([X(i),Y(b)])}});
+    if(bot.length>1) sv('path',{d:top+bot.reverse().map(p=>'L'+p[0]+' '+p[1]).join('')+'Z',fill:'#1f6fb2',opacity:.08},svg);
     lines.forEach(l=>{let d='',pen=false;l.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
       if(d) sv('path',{d,fill:'none',stroke:l.c,'stroke-width':l.w,'stroke-dasharray':l.d||'none','stroke-linejoin':'round','stroke-linecap':'round'},svg);
       l.v.forEach((v,i)=>{if(v!=null)sv('circle',{cx:X(i),cy:Y(v),r:2.6,fill:'#fff',stroke:l.c,'stroke-width':1.6},svg)})});
-    const guide=sv('line',{y1:mt,y2:mt+ph,stroke:'#946a22','stroke-width':1,opacity:0,'stroke-dasharray':'3 3'},svg);
-    const ov=sv('rect',{x:ml,y:mt,width:pw,height:ph,fill:'transparent'},svg), tip=$('mkTip');
+    const guide=sv('line',{y1:mt,y2:vt+vh,stroke:'#946a22','stroke-width':1,opacity:0,'stroke-dasharray':'3 3'},svg);
+    const ov=sv('rect',{x:ml,y:mt,width:pw,height:vt+vh-mt,fill:'transparent'},svg), tip=$('mkTip');
     const show=ev=>{
       const b=svg.getBoundingClientRect(), px=(ev.clientX-b.left)*(W/b.width), i=Math.min(N-1,Math.max(0,Math.floor((px-ml)/(pw/N))));
       guide.setAttribute('x1',X(i));guide.setAttribute('x2',X(i));guide.setAttribute('opacity',1);
       tip.textContent='';tip.append(mk('b','',yearly?(LAB[i]===CUR?LAB[i]+' (to '+M.to+')':LAB[i]):MON[i]+' '+yr));
       lines.forEach(l=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
-      const cnt2=one?(data[reg][i]?data[reg][i][3]:0):regs.reduce((a,r)=>a+(data[r][i]?data[r][i][3]:0),0);
-      tip.append(mk('div','pjtl muted',(one?'Sales: ':'Sales in the regions shown: ')+num(cnt2)));
+      tip.append(mk('div','pjtl muted','Sales: '+num(vo[i]+vn[i])+(ty==='all'?' ('+num(vo[i])+' open market, '+num(vn[i])+' new)':'')));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
       tip.style.left=Math.max(4,Math.min(cb.width-tw-4,x-tw/2))+'px';tip.style.top=(b.top-cb.top+6)+'px';
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent=(one?'Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. ':'')+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Condos and apartments only. Use the filters at the top to change this chart.';
+    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Condos and apartments only.';
+    facs();
+  }
+  // what the top tenth of sales by psf have in common (only factors present in more than 60% of them)
+  function facs(){
+    const box=$('mkFac'); if(!box||!M.fac) return;
+    const R=reg||'All', row=M.fac[ty][R][yr==='all'?'all':yr]; box.textContent='';
+    const K=M.facs.length, nt=row[0], na=row[1+K], scope=(yr==='all'?M.from+' to '+CUR:yr);
+    box.append(mk('h3','','What the top end pays for'),mk('p','fine','Share of the highest priced tenth of sales ('+(reg?reg+' Region':'all regions')+', '+scope+TL[ty]+', '+num(nt)+' sales at or above each year\'s 90th percentile) that have each trait. Only traits found in more than 60% are shown (traits every sale in the selection has are left out); the marker is the share across all sales.'));
+    const items=M.facs.map((f,i)=>({l:f[1],t:nt?row[1+i]/nt:0,a:na?row[2+K+i]/na:0})).filter(x=>x.a<.97).sort((p,q)=>q.t-p.t), hit=items.filter(x=>x.t>.6), miss=items.filter(x=>x.t<=.6);
+    if(!nt||!hit.length){box.append(mk('p','fine','No single trait is present in more than 60% of the top end for this selection.'))}
+    hit.forEach(x=>{
+      const r=mk('div','fct'),tr=mk('div','ftrack'),f=mk('i'),m=mk('u');f.style.width=(x.t*100)+'%';m.style.left=(x.a*100)+'%';m.title='All sales: '+Math.round(x.a*100)+'%';tr.append(f,m);
+      const lb=mk('div','flab');lb.append(mk('span','',x.l),mk('b','',Math.round(x.t*100)+'%'),mk('em','','vs '+Math.round(x.a*100)+'% of all sales'));
+      r.append(lb,tr);box.append(r);
+    });
+    if(miss.length) box.append(mk('p','fine','Below 60%: '+miss.map(x=>x.l+' '+Math.round(x.t*100)+'%').join(', ')+'.'));
+    box.append(mk('p','fine','These are traits that go together with high prices, not proof that each one adds that much. A new sale or a central location, for example, usually comes with several of the others. Floors come from the unit number in URA data. Walking distance and school distance are measured to the nearest MRT station and high demand primary school.'));
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;
