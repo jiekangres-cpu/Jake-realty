@@ -208,14 +208,18 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     (cmp?[0,3]:[0]).forEach(g=>{let top='',bot=[];lines[g].v.forEach((v,i)=>{const b=lines[g+2].v[i];if(v!=null&&b!=null){top+=(top?'L':'M')+X(i)+' '+Y(v);bot.push([X(i),Y(b)])}});
     if(bot.length>1) sv('path',{d:top+bot.reverse().map(p=>'L'+p[0]+' '+p[1]).join('')+'Z',fill:cmp?lines[g].c:'#1f6fb2',opacity:cmp?.07:.08},svg)});
     lines.forEach(l=>{let d='',pen=false;l.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
-      if(d) sv('path',{d,fill:'none',stroke:l.c,'stroke-width':l.w,'stroke-dasharray':l.d||'none','stroke-linejoin':'round','stroke-linecap':'round'},svg);
-      l.v.forEach((v,i)=>{if(v!=null)sv('circle',{cx:X(i),cy:Y(v),r:2.6,fill:'#fff',stroke:l.c,'stroke-width':1.6},svg)})});
+      if(d) sv('path',{d,fill:'none',stroke:l.c,'stroke-width':l.w,'stroke-dasharray':l.d||'none','stroke-linejoin':'round','stroke-linecap':'round',opacity:CE?.22:1},svg);
+      if(!CE) l.v.forEach((v,i)=>{if(v!=null)sv('circle',{cx:X(i),cy:Y(v),r:2.6,fill:'#fff',stroke:l.c,'stroke-width':1.6},svg)})});
     // trait dots at the median psf of the top (or bottom) tenth sales that have the trait, spread sideways so they do not sit on top of each other
     const slot=pw/N;
-    if(CE) CE.forEach((e,i)=>{if(!e)return; const dx=Math.min(8,slot*.8/Math.max(1,e.length));
-      e.forEach((x,j)=>{const cx=X(i)+(j-(e.length-1)/2)*dx,cy=Y(x.m);
-        if(x.alone) sv('circle',{cx,cy,r:5.5,fill:'#fff',stroke:TC[x.k],'stroke-width':2.6},svg);
-        else sv('circle',{cx,cy,r:3.8,fill:TC[x.k],stroke:'#fff','stroke-width':1},svg)})});
+    if(CE){ // one line per combination: the held trait on its own (thick) and with each other trait
+      const kk=[...new Set([].concat.apply([],CE.map(e=>e?e.map(x=>x.k):[])))];
+      kk.sort((p,q)=>(p===fx?1:0)-(q===fx?1:0)).forEach(k=>{
+        const vv=CE.map(e=>{const x=e?e.find(y=>y.k===k):null;return x?x.m:null}); let d='',pen=false;
+        vv.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
+        if(d) sv('path',{d,fill:'none',stroke:TC[k],'stroke-width':k===fx?3.4:2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+        vv.forEach((v,i)=>{if(v!=null)sv('circle',{cx:X(i),cy:Y(v),r:k===fx?4:2.8,fill:k===fx?'#fff':TC[k],stroke:TC[k],'stroke-width':k===fx?2.4:1},svg)})});
+    }
     else FD.forEach((f,i)=>{if(!f)return; const all=f.t.map(x=>['t',x]), dx=Math.min(8,slot*.8/Math.max(1,all.length));
       all.forEach((e,j)=>{const x=e[1],cx=X(i)+(j-(all.length-1)/2)*dx,cy=Y(x[2]),r=3+(x[1]-60)/40*2.2;
         sv('circle',{cx,cy,r,fill:TC[x[0]],stroke:'#fff','stroke-width':1},svg)})});
@@ -234,7 +238,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Click a trait in the key to hold it constant: the chart then shows the median psf of sales with that trait on its own (ring) and combined with each other trait (dots; combinations with fewer than '+MIN_N+' sales are left out). Without a click, coloured dots mark traits found in more than 60% of the sales at or above the 90th percentile in that period. Each dot sits at the median psf of all sales in that period that have the trait (so it can sit below the 90th percentile line), and a bigger dot means a bigger share of the top tenth. The key is ordered by median psf, highest first; the percentage and the median psf in it are averages across the periods shown. Traits that nearly every sale in the selection has are left out. Hover a period to see them. They go together with high prices and do not prove each one adds that much. Condos and apartments only.';
+    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Click a trait in the key to hold it constant: the chart then shows the median psf of sales with that trait on its own (thick line) and combined with each other trait (one line each; the market lines fade into the background; combinations with fewer than '+MIN_N+' sales are left out). Without a click, coloured dots mark traits found in more than 60% of the sales at or above the 90th percentile in that period. Each dot sits at the median psf of all sales in that period that have the trait (so it can sit below the 90th percentile line), and a bigger dot means a bigger share of the top tenth. The key is ordered by median psf, highest first; the percentage and the median psf in it are averages across the periods shown. Traits that nearly every sale in the selection has are left out. Hover a period to see them. They go together with high prices and do not prove each one adds that much. Condos and apartments only.';
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;
