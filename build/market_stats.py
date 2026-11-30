@@ -41,18 +41,14 @@ pm=dd.groupby('Planning Area')['Unit Price ($ PSF)'].agg(['median','size']); pm=
 sch=dd['Dist_to_HighDemand_School_km']; mrt=dd['Walking Distance (m)']
 fr=dd['Region'].isin(['CCR','RCR','CCR / RCR']); frh=dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')
 # side 'h' = checked against the top tenth, 'l' = checked against the bottom tenth
-FAC=[('age10','Built in the last 10 years, or still under construction','h',(cy>=yy-10)|cy.isna()),
+FAC=[('age10','Under 10 yrs old','h',(cy>=yy-10)|cy.isna()),
  ('floor11','11th floor or higher','h',fl>=11),
- ('mrt800','Within 800m (about a 10 minute walk) of an MRT station','h',mrt<=800),
- ('mrt500','Within 500m of an MRT station','h',mrt<=500),
- ('ccr','In the core central or rest of central region (CCR, RCR)','h',fr),
- ('free','Freehold or 999 years','h',frh),
- ('small','800 sq ft or smaller','h',dd['Area (SQFT)']<=800),
- ('school','Within 1km of a high demand primary school','h',sch<=1),
- ('big','Larger than 1,000 sq ft','l',dd['Area (SQFT)']>1000),
- ('lowpa','In a lower-priced estate (bottom 30% of planning areas by median psf, e.g. Woodlands, Yishun, Jurong West)','l',dd['Planning Area'].isin(LOWPA)),
- ('rem75','Less than 75 years of lease left','l',rem<75),
- ('hdb','Bought by an HDB owner (upgrader)','l',dd['Purchaser Address Indicator']=='HDB')]
+ ('mrt800','Within 800m of MRT','h',mrt<=800),
+ ('mrt500','Within 500m of MRT','h',mrt<=500),
+ ('ccr','CCR or RCR','h',fr),
+ ('free','Freehold or 999 yrs','h',frh),
+ ('small','800 sq ft or less','h',dd['Area (SQFT)']<=800),
+ ('school','Within 1km of top school','h',sch<=1)]
 for k,l,sd,m in FAC: dd[k]=m.fillna(False).astype(int)
 fac={}
 for ty,mk in TYM:
@@ -62,7 +58,7 @@ for ty,mk in TYM:
         base={k:g.groupby('yr')[k].mean() for k,_,_,_ in FAC}; out_r={}
         for P in ('yr','ym'):
             q9=g.groupby(P)['px'].transform(lambda s:s.quantile(.9)); q1=g.groupby(P)['px'].transform(lambda s:s.quantile(.1))
-            for sd,mask in (('h',g['px']>=q9),('l',g['px']<=q1)):
+            for sd,mask in (('h',g['px']>=q9),):
                 gm=g[mask]; n=gm.groupby(P).size()
                 for i,(k,lab,fs,_) in enumerate(FAC):
                     if fs!=sd: continue
@@ -70,7 +66,7 @@ for ty,mk in TYM:
                     for per in c.index:
                         pct=c[per]/n[per]; yv=per if P=='yr' else int(per[:4])
                         if n[per]>=MIN_N and pct>.6 and base[k].get(yv,0)<.97:
-                            out_r.setdefault(str(per),{'t':[],'b':[]})['t' if sd=='h' else 'b'].append([i,int(round(pct*100)),int(round(md[per]))])
+                            out_r.setdefault(str(per),{'t':[],'b':[]})['t'].append([i,int(round(pct*100)),int(round(md[per]))])
         fac.setdefault(ty,{})[r]=out_r
 out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l,sd] for k,l,sd,m in FAC],'fac':fac}
 open("public/market-stats.js","w").write("window.MSTATS="+json.dumps(out,separators=(',',':'))+";\n")
