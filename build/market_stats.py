@@ -47,18 +47,18 @@ FAC=[('new','New sale (bought from the developer)',dd['Type of Sale']=='New Sale
  ('school','Within 1km of a high demand primary school',dd['Dist_to_HighDemand_School_km']<=1)]
 for k,l,m in FAC: dd[k]=m.fillna(False).astype(int)
 KS=[f[0] for f in FAC]
-fac={}
+fac={}; facm={}
 for ty,mk in TYM:
     gt=dd[mk(dd)]
     for r in SCOPES:
-        g=sel(gt,r).copy(); g['top']=g.groupby(g['Sale Date'].dt.year)['Unit Price ($ PSF)'].transform(lambda s:s>=s.quantile(.9))
-        g['yr']=g['Sale Date'].dt.year
+        g=sel(gt,r).copy(); g['yr']=g['Sale Date'].dt.year; g['ym']=g['Sale Date'].dt.strftime('%Y-%m')
+        px=g['Unit Price ($ PSF)']
+        g['top']=px>=g.groupby('yr')['Unit Price ($ PSF)'].transform(lambda s:s.quantile(.9))
+        g['topm']=px>=g.groupby('ym')['Unit Price ($ PSF)'].transform(lambda s:s.quantile(.9))
         t=g[g['top']].groupby('yr')[KS].sum(); tn=g[g['top']].groupby('yr').size(); a=g.groupby('yr')[KS].sum(); an=g.groupby('yr').size()
-        rows={}
-        for y in sorted(an.index):
-            rows[str(y)]=[int(tn.get(y,0))]+[int(t.loc[y,k]) if y in t.index else 0 for k in KS]+[int(an[y])]+[int(a.loc[y,k]) for k in KS]
-        rows['all']=[sum(v[0] for v in rows.values())]+[sum(v[1+i] for v in rows.values()) for i in range(len(KS))]+[sum(v[1+len(KS)] for v in rows.values())]+[sum(v[2+len(KS)+i] for v in rows.values()) for i in range(len(KS))]
-        fac.setdefault(ty,{})[r]=rows
-out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l] for k,l,m in FAC],'fac':fac}
+        fac.setdefault(ty,{})[r]={str(y):[int(tn.get(y,0))]+[int(t.loc[y,k]) if y in t.index else 0 for k in KS]+[int(an[y])]+[int(a.loc[y,k]) for k in KS] for y in sorted(an.index)}
+        tm=g[g['topm']].groupby('ym')[KS].sum(); tmn=g[g['topm']].groupby('ym').size()
+        facm.setdefault(ty,{})[r]={m:[int(tmn[m])]+[int(tm.loc[m,k]) for k in KS] for m in tmn.index}
+out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l] for k,l,m in FAC],'fac':fac,'facm':facm}
 open("public/market-stats.js","w").write("window.MSTATS="+json.dumps(out,separators=(',',':'))+";\n")
-print(sorted(years), yearly['all']['All'][-2:], {k:round(fac['all']['All']['all'][1+i]/fac['all']['All']['all'][0],2) for i,k in enumerate(KS)})
+print(sorted(years), yearly['all']['All'][-2:])

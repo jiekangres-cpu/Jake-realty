@@ -153,14 +153,25 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     lines.forEach(l=>{const s=mk('span'),i=mk('i','lg line');i.style.background=l.c;s.append(i,document.createTextNode(l.n));lg.append(s)});
     [['Open market sales','#e2cf9c','open'],['New sales','#4a6a9c','new']].forEach(p=>{if(ty!=='all'&&ty!==p[2])return;const s=mk('span'),i=mk('i','lg sq');i.style.background=p[1];s.append(i,document.createTextNode(p[0]));lg.append(s)});
     const vals=[].concat.apply([],lines.map(l=>l.v)).filter(v=>v!=null);
-    if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';facs();return}
+    if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
+    // traits found in more than 60% of the top tenth of sales, per period
+    const K=M.facs.length, TC=['#c0562b','#2f8f5b','#7b4fb0','#d29b1f','#1f8fa3','#a4442f','#5b6b2a','#b0407f','#555'];
+    const fr=i=>{ // -> [share per trait] or null
+      const yk=yearly?LAB[i]:yr, base=M.fac[ty][R][yk]; const row=yearly?base:(M.facm[ty][R][yr+'-'+String(i+1).padStart(2,'0')]); if(!row||!base||row[0]<MIN_N) return null;
+      const na=base[1+K];
+      return M.facs.map((f,k)=>{const t=row[1+k]/row[0], a=base[2+K+k]/na; return t>.6&&a<.97?t:null});
+    };
+    const FR=Array.from({length:N},(_,i)=>fr(i)), used=M.facs.map((f,k)=>FR.some(r=>r&&r[k]!=null)), rows=used.map((u,k)=>u?k:-1).filter(k=>k>=0), RH=11, strip=rows.length?rows.length*RH+8:0;
+    rows.forEach(k=>{const s2=mk('span'),i=mk('i','lg sq');i.style.background=TC[k];i.style.borderRadius='50%';s2.append(i,document.createTextNode(M.facs[k][1]));lg.append(s2)});
     const vo=ty==='new'?data.map(()=>0):src('open').map(x=>x[3]), vn=ty==='open'?data.map(()=>0):src('new').map(x=>x[3]), vmax=Math.max.apply(null,vo.map((o,i)=>o+vn[i]))||1;
-    const W=Math.max(300,host.clientWidth||340), wide=W>=560, vh=wide?84:64, H=(W<520?300:wide?400:340)+vh+22, ml=46, mr=12, mt=10, mb=24, ph=H-mt-mb-vh-22, pw=W-ml-mr, vt=mt+ph+22+ (mb-24);
+    const W=Math.max(300,host.clientWidth||340), wide=W>=560, vh=wide?84:64, H=(W<520?300:wide?470:340)+vh+22+(rows.length?rows.length*11+8:0), ml=46, mr=12, mt=10, mb=24, ph=H-mt-mb-vh-22-strip, pw=W-ml-mr, vt=mt+strip+ph+22+(mb-24);
     let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); const pad=(hi-lo)*.08||100, step=[100,200,250,500,1000].find(x=>x>=(hi-lo+2*pad)/4)||1000;
     lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
-    const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph, bw=Math.min(34,pw/N*.62);
+    const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+strip+ph-(v-lo)/(hi-lo)*ph, bw=Math.min(34,pw/N*.62);
     const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img','aria-label':$('mkTitle').textContent},host); svg.style.display='block';
     for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#6b6962'},svg);tx.textContent='$'+num(v)}
+    // trait dots: one row per trait, a dot where more than 60% of that period's top tenth has it
+    rows.forEach((k,j)=>{const cy=mt+6+j*RH;FR.forEach((r,i)=>{if(r&&r[k]!=null)sv('circle',{cx:X(i),cy,r:3+(r[k]-.6)/.4*2,fill:TC[k],opacity:.9},svg)})});
     // volume bars (stacked open market + new)
     const vy=v=>vt+vh-v/vmax*vh;
     sv('line',{x1:ml,x2:W-mr,y1:vt+vh,y2:vt+vh,stroke:'#d8d2c4','stroke-width':1},svg);
@@ -185,30 +196,14 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       guide.setAttribute('x1',X(i));guide.setAttribute('x2',X(i));guide.setAttribute('opacity',1);
       tip.textContent='';tip.append(mk('b','',yearly?(LAB[i]===CUR?LAB[i]+' (to '+M.to+')':LAB[i]):MON[i]+' '+yr));
       lines.forEach(l=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
+      if(FR[i]){const hit=rows.filter(k=>FR[i][k]!=null);if(hit.length){tip.append(mk('div','pjtl muted','Top tenth: more than 60% have'));hit.forEach(k=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[k];dot.style.borderRadius='50%';d.append(dot,document.createTextNode(M.facs[k][1]+' '+Math.round(FR[i][k]*100)+'%'));tip.append(d)})}}
       tip.append(mk('div','pjtl muted','Sales: '+num(vo[i]+vn[i])+(ty==='all'?' ('+num(vo[i])+' open market, '+num(vn[i])+' new)':'')));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
       tip.style.left=Math.max(4,Math.min(cb.width-tw-4,x-tw/2))+'px';tip.style.top=(b.top-cb.top+6)+'px';
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Condos and apartments only.';
-    facs();
-  }
-  // what the top tenth of sales by psf have in common (only factors present in more than 60% of them)
-  function facs(){
-    const box=$('mkFac'); if(!box||!M.fac) return;
-    const R=reg||'All', row=M.fac[ty][R][yr==='all'?'all':yr]; box.textContent='';
-    const K=M.facs.length, nt=row[0], na=row[1+K], scope=(yr==='all'?M.from+' to '+CUR:yr);
-    box.append(mk('h3','','What the top end pays for'),mk('p','fine','Share of the highest priced tenth of sales ('+(reg?reg+' Region':'all regions')+', '+scope+TL[ty]+', '+num(nt)+' sales at or above each year\'s 90th percentile) that have each trait. Only traits found in more than 60% are shown (traits every sale in the selection has are left out); the marker is the share across all sales.'));
-    const items=M.facs.map((f,i)=>({l:f[1],t:nt?row[1+i]/nt:0,a:na?row[2+K+i]/na:0})).filter(x=>x.a<.97).sort((p,q)=>q.t-p.t), hit=items.filter(x=>x.t>.6), miss=items.filter(x=>x.t<=.6);
-    if(!nt||!hit.length){box.append(mk('p','fine','No single trait is present in more than 60% of the top end for this selection.'))}
-    hit.forEach(x=>{
-      const r=mk('div','fct'),tr=mk('div','ftrack'),f=mk('i'),m=mk('u');f.style.width=(x.t*100)+'%';m.style.left=(x.a*100)+'%';m.title='All sales: '+Math.round(x.a*100)+'%';tr.append(f,m);
-      const lb=mk('div','flab');lb.append(mk('span','',x.l),mk('b','',Math.round(x.t*100)+'%'),mk('em','','vs '+Math.round(x.a*100)+'% of all sales'));
-      r.append(lb,tr);box.append(r);
-    });
-    if(miss.length) box.append(mk('p','fine','Below 60%: '+miss.map(x=>x.l+' '+Math.round(x.t*100)+'%').join(', ')+'.'));
-    box.append(mk('p','fine','These are traits that go together with high prices, not proof that each one adds that much. A new sale or a central location, for example, usually comes with several of the others. Floors come from the unit number in URA data. Walking distance and school distance are measured to the nearest MRT station and high demand primary school.'));
+    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. The dots at the top mark the traits found in more than 60% of the sales at or above the 90th percentile in that period (bigger dot, bigger share; traits that nearly every sale in the selection has are left out). Hover a period to see them. They go together with high prices and do not prove each one adds that much. Condos and apartments only.';
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;
