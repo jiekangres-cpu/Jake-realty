@@ -434,3 +434,7 @@ i.sw{display:inline-block;width:10px;height:10px;border-radius:2px}
 .ftrack{position:relative;height:12px;background:#f3efe6;border-radius:4px;margin-top:5px}
 .ftrack i{display:block;height:100%;background:#946a22;border-radius:4px}
 .ftrack u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#1b1a17;text-decoration:none}
+
+.pjkey{cursor:pointer;border-radius:6px;padding:2px 6px;margin:-2px -4px}
+.pjkey:hover{background:#f3efe6}
+.pjkey.clr{font-weight:600;color:var(--gold,#946a22);text-decoration:underline}

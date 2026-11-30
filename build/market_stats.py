@@ -44,13 +44,12 @@ fr=dd['Region'].isin(['CCR','RCR','CCR / RCR']); frh=dd['Tenure'].str.startswith
 FAC=[('age10','Under 10 yrs old','h',(cy>=yy-10)|cy.isna()),
  ('floor11','11th floor or higher','h',fl>=11),
  ('mrt800','Within 800m of MRT','h',mrt<=800),
- ('mrt500','Within 500m of MRT','h',mrt<=500),
  ('ccr','CCR or RCR','h',fr),
  ('free','Freehold or 999 yrs','h',frh),
  ('small','800 sq ft or less','h',dd['Area (SQFT)']<=800),
  ('school','Within 1km of top school','h',sch<=1)]
 for k,l,sd,m in FAC: dd[k]=m.fillna(False).astype(int)
-fac={}
+fac={}; combos={}
 for ty,mk in TYM:
     gt=dd[mk(dd)]
     for r in SCOPES:
@@ -68,6 +67,21 @@ for ty,mk in TYM:
                         if n[per]>=MIN_N and pct>.6 and base[k].get(yv,0)<.97:
                             out_r.setdefault(str(per),{'t':[],'b':[]})['t'].append([i,int(round(pct*100)),int(round(md[per]))])
         fac.setdefault(ty,{})[r]=out_r
+        # median psf (and sales) of every sale with each trait, and with each pair of traits, per year and per month (loaded on demand by the page)
+        FK=[f[0] for f in FAC]; nF=len(FK); cm={}
+        for P in ('yr','ym'):
+            cells=[]
+            for i in range(nF): cells.append(g[g[FK[i]]==1].groupby(P)['px'].agg(['median','size']))
+            for i in range(nF):
+                for j in range(i+1,nF): cells.append(g[(g[FK[i]]==1)&(g[FK[j]]==1)].groupby(P)['px'].agg(['median','size']))
+            for per in g[P].unique():
+                row=[]
+                for c in cells:
+                    if per in c.index and c.loc[per,'size']>=MIN_N: row+= [int(round(c.loc[per,'median'])),int(c.loc[per,'size'])]
+                    else: row+=[0,0]
+                cm[str(per)]=row
+        combos.setdefault(ty,{})[r]=cm
 out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l,sd] for k,l,sd,m in FAC],'fac':fac}
 open("public/market-stats.js","w").write("window.MSTATS="+json.dumps(out,separators=(',',':'))+";\n")
 print(sorted(years), yearly['all']['All'][-2:])
+open("public/market-combos.json","w").write(json.dumps({'n':len(FAC),'d':combos},separators=(',',':')))
