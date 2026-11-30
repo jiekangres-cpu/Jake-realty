@@ -154,21 +154,18 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     [['Open market sales','#e2cf9c','open'],['New sales','#4a6a9c','new']].forEach(p=>{if(ty!=='all'&&ty!==p[2])return;const s=mk('span'),i=mk('i','lg sq');i.style.background=p[1];s.append(i,document.createTextNode(p[0]));lg.append(s)});
     const vals=[].concat.apply([],lines.map(l=>l.v)).filter(v=>v!=null);
     if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
-    // traits found in more than 60% of the top tenth of sales, per period
-    const K=M.facs.length, TC=['#c0562b','#2f8f5b','#7b4fb0','#d29b1f','#1f8fa3','#a4442f','#5b6b2a','#b0407f','#555'];
-    const fr=i=>{ // -> [share per trait] or null
-      const yk=yearly?LAB[i]:yr, base=M.fac[ty][R][yk]; const row=yearly?base:(M.facm[ty][R][yr+'-'+String(i+1).padStart(2,'0')]); if(!row||!base||row[0]<MIN_N) return null;
-      const na=base[1+K];
-      return M.facs.map((f,k)=>{const t=row[1+k]/row[0], a=base[2+K+k]/na; return t>.6&&a<.97?t:null});
-    };
-    const FR=Array.from({length:N},(_,i)=>fr(i)), used=M.facs.map((f,k)=>FR.some(r=>r&&r[k]!=null)), rows=used.map((u,k)=>u?k:-1).filter(k=>k>=0), RH=11, strip=0;
-    rows.forEach(k=>{const s2=mk('span'),i=mk('i','lg sq');i.style.background=TC[k];i.style.borderRadius='50%';s2.append(i,document.createTextNode(M.facs[k][1]));lg.append(s2)});
+    // traits found in more than 60% of the top tenth (and of the bottom tenth) of sales, per period, placed at the median psf of the sales that have them
+    const TC=['#c0562b','#2f8f5b','#7b4fb0','#d29b1f','#1f8fa3','#a4442f','#5b6b2a','#b0407f','#3d6fd1','#8a5a2b','#2a8a7a','#c04a8a','#6a6f2a','#9a3fb0','#555'];
+    const FD=Array.from({length:N},(_,i)=>M.fac[ty][R][yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0')]||null);
+    const usedK=side=>[...new Set([].concat.apply([],FD.map(f=>f?f[side].map(x=>x[0]):[])))].sort((a,b)=>a-b);
+    [['t','Top tenth: more than 60% have'],['b','Bottom tenth: more than 60% have']].forEach(g=>{const ks=usedK(g[0]); if(!ks.length)return; const h=mk('span','',g[1]+':');h.style.fontWeight='600';lg.append(h);
+      ks.forEach(k=>{const s2=mk('span'),i=mk('i','lg sq');i.style.background=TC[k];i.style.borderRadius=g[0]==='t'?'50%':'1px';if(g[0]==='b')i.style.transform='rotate(45deg) scale(.85)';s2.append(i,document.createTextNode(M.facs[k][1]));lg.append(s2)})});
+    FD.forEach(f=>{if(f)['t','b'].forEach(s=>f[s].forEach(x=>vals.push(x[2])))});
     const vo=ty==='new'?data.map(()=>0):src('open').map(x=>x[3]), vn=ty==='open'?data.map(()=>0):src('new').map(x=>x[3]), vmax=Math.max.apply(null,vo.map((o,i)=>o+vn[i]))||1;
-    const W=Math.max(300,host.clientWidth||340), wide=W>=560, vh=wide?84:64, H=(W<520?300:wide?470:340)+vh+22, ml=46, mr=12, mt=10, mb=24, ph=H-mt-mb-vh-22-strip, pw=W-ml-mr, vt=mt+strip+ph+22+(mb-24);
+    const W=Math.max(300,host.clientWidth||340), wide=W>=560, vh=wide?84:64, H=(W<520?300:wide?470:340)+vh+22, ml=46, mr=12, mt=10, mb=24, ph=H-mt-mb-vh-22, pw=W-ml-mr, vt=mt+ph+22+(mb-24);
     let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); const pad=(hi-lo)*.08||100, step=[100,200,250,500,1000].find(x=>x>=(hi-lo+2*pad)/4)||1000;
     lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
-    if(rows.length){const maxS=Math.max.apply(null,FR.map(r=>r?r.filter(v=>v!=null).length:0)); hi=Math.ceil((hi+(maxS*RH+8)*(hi-lo)/(ph-maxS*RH-8))/step)*step}
-    const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+strip+ph-(v-lo)/(hi-lo)*ph, bw=Math.min(34,pw/N*.62);
+    const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph, bw=Math.min(34,pw/N*.62);
     const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img','aria-label':$('mkTitle').textContent},host); svg.style.display='block';
     for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#6b6962'},svg);tx.textContent='$'+num(v)}
     // volume bars (stacked open market + new)
@@ -188,8 +185,12 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     lines.forEach(l=>{let d='',pen=false;l.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
       if(d) sv('path',{d,fill:'none',stroke:l.c,'stroke-width':l.w,'stroke-dasharray':l.d||'none','stroke-linejoin':'round','stroke-linecap':'round'},svg);
       l.v.forEach((v,i)=>{if(v!=null)sv('circle',{cx:X(i),cy:Y(v),r:2.6,fill:'#fff',stroke:l.c,'stroke-width':1.6},svg)})});
-    // trait dots stacked on each 90th percentile point: one dot per trait that more than 60% of that period's top tenth have
-    FR.forEach((r,i)=>{const p=lines[0].v[i]; if(!r||p==null)return; let n=0; rows.forEach(k=>{if(r[k]==null)return; sv('circle',{cx:X(i),cy:Y(p)-9-n*RH,r:3.2+(r[k]-.6)/.4*2,fill:TC[k],stroke:'#fff','stroke-width':1},svg); n++})});
+    // trait dots at the median psf of the top (or bottom) tenth sales that have the trait, spread sideways so they do not sit on top of each other
+    const slot=pw/N;
+    FD.forEach((f,i)=>{if(!f)return; const all=[].concat(f.t.map(x=>['t',x]),f.b.map(x=>['b',x])), dx=Math.min(8,slot*.8/Math.max(1,all.length));
+      all.forEach((e,j)=>{const x=e[1],cx=X(i)+(j-(all.length-1)/2)*dx,cy=Y(x[2]),r=3+(x[1]-60)/40*2.2;
+        if(e[0]==='t') sv('circle',{cx,cy,r,fill:TC[x[0]],stroke:'#fff','stroke-width':1},svg);
+        else sv('rect',{x:cx-r,y:cy-r,width:2*r,height:2*r,fill:TC[x[0]],stroke:'#fff','stroke-width':1,transform:`rotate(45 ${cx} ${cy})`},svg)})});
     const guide=sv('line',{y1:mt,y2:vt+vh,stroke:'#946a22','stroke-width':1,opacity:0,'stroke-dasharray':'3 3'},svg);
     const ov=sv('rect',{x:ml,y:mt,width:pw,height:vt+vh-mt,fill:'transparent'},svg), tip=$('mkTip');
     const show=ev=>{
@@ -197,14 +198,14 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       guide.setAttribute('x1',X(i));guide.setAttribute('x2',X(i));guide.setAttribute('opacity',1);
       tip.textContent='';tip.append(mk('b','',yearly?(LAB[i]===CUR?LAB[i]+' (to '+M.to+')':LAB[i]):MON[i]+' '+yr));
       lines.forEach(l=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
-      if(FR[i]){const hit=rows.filter(k=>FR[i][k]!=null);if(hit.length){tip.append(mk('div','pjtl muted','Top tenth: more than 60% have'));hit.forEach(k=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[k];dot.style.borderRadius='50%';d.append(dot,document.createTextNode(M.facs[k][1]+' '+Math.round(FR[i][k]*100)+'%'));tip.append(d)})}}
+      if(FD[i])[['t','Top tenth: more than 60% have'],['b','Bottom tenth: more than 60% have']].forEach(g=>{if(!FD[i][g[0]].length)return;tip.append(mk('div','pjtl muted',g[1]));FD[i][g[0]].forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x[0]];dot.style.borderRadius=g[0]==='t'?'50%':'1px';d.append(dot,document.createTextNode(M.facs[x[0]][1]+' '+x[1]+'% (median $'+num(x[2])+')'));tip.append(d)})});
       tip.append(mk('div','pjtl muted','Sales: '+num(vo[i]+vn[i])+(ty==='all'?' ('+num(vo[i])+' open market, '+num(vn[i])+' new)':'')));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
       tip.style.left=Math.max(4,Math.min(cb.width-tw-4,x-tw/2))+'px';tip.style.top=(b.top-cb.top+6)+'px';
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. The coloured dots stacked on the 90th percentile line mark the traits found in more than 60% of the sales at or above the 90th percentile in that period (bigger dot, bigger share; traits that nearly every sale in the selection has are left out). Hover a period to see them. They go together with high prices and do not prove each one adds that much. Condos and apartments only.';
+    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Coloured dots mark traits found in more than 60% of the sales at or above the 90th percentile (circles) or at or below the 10th percentile (diamonds) in that period. Each dot sits at the median psf of those sales that have the trait, and a bigger dot means a bigger share. Traits that nearly every sale in the selection has are left out. Hover a period to see them. They go together with high prices and do not prove each one adds that much. Condos and apartments only.';
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;

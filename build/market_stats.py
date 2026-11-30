@@ -36,29 +36,43 @@ fk=pd.read_excel(ROOT+"Fact_Table__Projects_with_MRT_distance_with_PSchool.xlsx"
 dd=dd.merge(fk,on='Project Name',how='left').reset_index(drop=True)
 fl=dd['Address'].str.extract(r'#(\d+)-')[0].astype(float)
 cy=pd.to_numeric(dd['Completion Date'],errors='coerce'); yy=dd['Sale Date'].dt.year
-FAC=[('new','New sale (bought from the developer)',dd['Type of Sale']=='New Sale'),
- ('age10','Built in the last 10 years, or still under construction',(cy>=yy-10)|cy.isna()),
- ('floor11','11th floor or higher',fl>=11),
- ('mrt800','Within 800m (about a 10 minute walk) of an MRT station',dd['Walking Distance (m)']<=800),
- ('mrt500','Within 500m of an MRT station',dd['Walking Distance (m)']<=500),
- ('ccr','In the core central or rest of central region (CCR, RCR)',dd['Region'].isin(['CCR','RCR','CCR / RCR'])),
- ('free','Freehold or 999 years',dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')),
- ('small','800 sq ft or smaller',dd['Area (SQFT)']<=800),
- ('school','Within 1km of a high demand primary school',dd['Dist_to_HighDemand_School_km']<=1)]
-for k,l,m in FAC: dd[k]=m.fillna(False).astype(int)
-KS=[f[0] for f in FAC]
-fac={}; facm={}
+sch=dd['Dist_to_HighDemand_School_km']; mrt=dd['Walking Distance (m)']
+fr=dd['Region'].isin(['CCR','RCR','CCR / RCR']); frh=dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')
+# side 'h' = checked against the top tenth, 'l' = checked against the bottom tenth
+FAC=[('age10','Built in the last 10 years, or still under construction','h',(cy>=yy-10)|cy.isna()),
+ ('floor11','11th floor or higher','h',fl>=11),
+ ('mrt800','Within 800m (about a 10 minute walk) of an MRT station','h',mrt<=800),
+ ('mrt500','Within 500m of an MRT station','h',mrt<=500),
+ ('ccr','In the core central or rest of central region (CCR, RCR)','h',fr),
+ ('free','Freehold or 999 years','h',frh),
+ ('small','800 sq ft or smaller','h',dd['Area (SQFT)']<=800),
+ ('school','Within 1km of a high demand primary school','h',sch<=1),
+ ('old','Older than 10 years','l',cy<yy-10),
+ ('lease','Leasehold of 99 years or less','l',~frh),
+ ('far','More than 800m from an MRT station','l',mrt>800),
+ ('ocr','In the outside central region (OCR)','l',dd['Region']=='OCR'),
+ ('lowfl','Below the 6th floor','l',fl<6),
+ ('big','Larger than 1,000 sq ft','l',dd['Area (SQFT)']>1000),
+ ('noschool','More than 1km from a high demand primary school','l',sch>1)]
+for k,l,sd,m in FAC: dd[k]=m.fillna(False).astype(int)
+fac={}
 for ty,mk in TYM:
     gt=dd[mk(dd)]
     for r in SCOPES:
-        g=sel(gt,r).copy(); g['yr']=g['Sale Date'].dt.year; g['ym']=g['Sale Date'].dt.strftime('%Y-%m')
-        px=g['Unit Price ($ PSF)']
-        g['top']=px>=g.groupby('yr')['Unit Price ($ PSF)'].transform(lambda s:s.quantile(.9))
-        g['topm']=px>=g.groupby('ym')['Unit Price ($ PSF)'].transform(lambda s:s.quantile(.9))
-        t=g[g['top']].groupby('yr')[KS].sum(); tn=g[g['top']].groupby('yr').size(); a=g.groupby('yr')[KS].sum(); an=g.groupby('yr').size()
-        fac.setdefault(ty,{})[r]={str(y):[int(tn.get(y,0))]+[int(t.loc[y,k]) if y in t.index else 0 for k in KS]+[int(an[y])]+[int(a.loc[y,k]) for k in KS] for y in sorted(an.index)}
-        tm=g[g['topm']].groupby('ym')[KS].sum(); tmn=g[g['topm']].groupby('ym').size()
-        facm.setdefault(ty,{})[r]={m:[int(tmn[m])]+[int(tm.loc[m,k]) for k in KS] for m in tmn.index}
-out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l] for k,l,m in FAC],'fac':fac,'facm':facm}
+        g=sel(gt,r).copy(); g['yr']=g['Sale Date'].dt.year; g['ym']=g['Sale Date'].dt.strftime('%Y-%m'); g['px']=g['Unit Price ($ PSF)']
+        base={k:g.groupby('yr')[k].mean() for k,_,_,_ in FAC}; out_r={}
+        for P in ('yr','ym'):
+            q9=g.groupby(P)['px'].transform(lambda s:s.quantile(.9)); q1=g.groupby(P)['px'].transform(lambda s:s.quantile(.1))
+            for sd,mask in (('h',g['px']>=q9),('l',g['px']<=q1)):
+                gm=g[mask]; n=gm.groupby(P).size()
+                for i,(k,lab,fs,_) in enumerate(FAC):
+                    if fs!=sd: continue
+                    sub=gm[gm[k]==1]; c=sub.groupby(P).size(); md=sub.groupby(P)['px'].median()
+                    for per in c.index:
+                        pct=c[per]/n[per]; yv=per if P=='yr' else int(per[:4])
+                        if n[per]>=MIN_N and pct>.6 and base[k].get(yv,0)<.97:
+                            out_r.setdefault(str(per),{'t':[],'b':[]})['t' if sd=='h' else 'b'].append([i,int(round(pct*100)),int(round(md[per]))])
+        fac.setdefault(ty,{})[r]=out_r
+out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l,sd] for k,l,sd,m in FAC],'fac':fac}
 open("public/market-stats.js","w").write("window.MSTATS="+json.dumps(out,separators=(',',':'))+";\n")
 print(sorted(years), yearly['all']['All'][-2:])
