@@ -62,7 +62,7 @@ for ty,mk in TYM:
                 gm=g[mask]; n=gm.groupby(P).size()
                 for i,(k,lab,fs,_) in enumerate(FAC):
                     if fs!=sd: continue
-                    sub=gm[gm[k]==1]; c=sub.groupby(P).size(); md=sub.groupby(P)['px'].median()
+                    sub=gm[gm[k]==1]; c=sub.groupby(P).size(); md=g[g[k]==1].groupby(P)['px'].median()  # median psf of every sale with the trait, not only those in the top tenth
                     for per in c.index:
                         pct=c[per]/n[per]; yv=per if P=='yr' else int(per[:4])
                         if n[per]>=MIN_N and pct>.6 and base[k].get(yv,0)<.97:
