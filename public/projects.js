@@ -32,7 +32,7 @@ cards.forEach(c=>{
 if(!$('pjBody')) return;
 // table
 const C={}; D.cols.forEach((k,i)=>C[k]=i);
-let sortK='txns', dir=-1, q='', reg='', typ='', shown=12;
+let sortK='txns', dir=-1, q='', reg='', reg2='', typ='', shown=12;
 const CATL={strata:'Condo or apartment',ec:'Executive condominium',landed:'Landed'};
 if($('pjN')) $('pjN').textContent=num(D.rows.length);
 const Y_=String((D.periods&&D.periods.length?D.periods[D.periods.length-1]:'2026').slice(0,4));
@@ -40,7 +40,7 @@ const regs=[...new Set(D.rows.map(r=>r[C.region]).filter(Boolean))].sort();
 regs.forEach(r=>{const o=mk('option','',r);o.value=r;$('pjRegion').append(o)});
 function rows(){
   const t=q.trim().toLowerCase();
-  let a=D.rows.filter(r=>(!reg||r[C.region]===reg)&&(!typ||r[C.cat]===typ)&&(!t||r[C.name].toLowerCase().includes(t)));
+  let a=D.rows.filter(r=>(!reg||r[C.region]===reg||(reg2&&r[C.region]===reg2))&&(!typ||r[C.cat]===typ)&&(!t||r[C.name].toLowerCase().includes(t)));
   a.sort((x,y)=>{const A=x[C[sortK]],B=y[C[sortK]];if(A==null&&B==null)return 0;if(A==null)return 1;if(B==null)return -1;return (typeof A==='string'?A.localeCompare(B):A-B)*dir||y[C.txns]-x[C.txns]});
   return a;
 }
@@ -63,7 +63,7 @@ function draw(){
 }
 $('pjMore').onclick=()=>{shown+=12;draw()};
 $('pjSearch').oninput=e=>{q=e.target.value;shown=12;draw()};
-$('pjRegion').onchange=e=>{reg=e.target.value;shown=12;draw();if(window.pjSyncRegion)window.pjSyncRegion()};
+$('pjRegion').onchange=e=>{reg=e.target.value;if(reg2===reg)reg2='';shown=12;draw();if(window.pjSyncRegion)window.pjSyncRegion()};
 if($('pjType')) $('pjType').onchange=e=>{typ=e.target.value;shown=12;draw()};
 document.querySelectorAll('.pjtbl th').forEach(th=>th.onclick=()=>{
   const k=th.dataset.k; if(sortK===k) dir=-dir; else {sortK=k;dir=(k==='name'?1:-1)}
@@ -90,6 +90,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
   const sel=(label,id,opts,onch)=>{const w=mk('label','mf');w.append(mk('span','',label));const s=document.createElement('select');s.id=id;opts.forEach(o=>{const e=mk('option','',o[1]);e.value=o[0];s.append(e)});s.onchange=()=>onch(s.value);w.append(s);fl.append(w);return s};
   const sYear=sel('Year','mfYear',[['all','All years']].concat(ys.slice().reverse().map(y=>[y,y===CUR?y+' (to '+M.to+')':y])),v=>{yr=v;render()});
   const sReg=sel('Region','mfReg',[['','All regions']].concat(REGS.map(r=>[r,r])),v=>{reg=v;shown=12;$('pjRegion').value=reg;draw();render()});
+  const sReg2=sel('Compare with','mfReg2',[['','No comparison']].concat(REGS.map(r=>[r,r])),v=>{reg2=v;shown=12;draw();render()});
   const sTy=sel('Sale type','mfTy',[['all','All sales'],['open','Open market only'],['new','New sales only']],v=>{ty=v;render()});
   box.append(fl);
   const body=mk('div','mbody'); box.append(body);
@@ -105,7 +106,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     });
   }
   function render(){
-    sYear.value=yr; sReg.value=reg||''; sTy.value=ty;
+    sYear.value=yr; sReg.value=reg||''; sReg2.value=reg2||''; sTy.value=ty;
     const sy=yr==='all'?CUR:yr;   // the numbers panel needs one year: the chosen one, else the current year
     body.textContent='';
     const Yv=M.years[sy], total=cnt(nw(sy),op(sy));
@@ -125,12 +126,12 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     body.append(bars);
     body.append(mk('p','fine','Tap a year to focus on it, or the tan or blue part of a bar to show only open market (resale and sub sales) or only new sales. Earlier years are full calendar years, '+CUR+' runs to '+M.to+'.'));
     body.append(mk('p','fine',(sy===CUR?sy+' so far: ':sy+': ')+'new sales '+num(nw(sy))+' · open market '+num(op(sy))+' ('+num(Yv.resale)+' resale, '+num(Yv.sub)+' sub sales). Executive condominiums and landed homes are not included. Source: URA.'));
-    const rg=mk('div','mreg');rg.append(mk('h4','',sy+' by planning region'+TL[ty]),mk('p','fine','Tap a region to see its price range in the chart below and filter the project table.'));
+    const rg=mk('div','mreg');rg.append(mk('h4','',sy+' by planning region'+TL[ty]),mk('p','fine','Tap a region to see its price range in the chart and filter the project table. Tap a second region to compare the two; tap a selected region to drop it.'));
     const rm=Math.max.apply(null,Yv.region.map(r=>cnt(r[1],r[2])))||1;
     Yv.region.forEach(r=>{
-      const row=mk('div','mrow pick'+(reg===r[0]?' sel':'')),t=mk('div','mtrack');
+      const row=mk('div','mrow pick'+(reg===r[0]||reg2===r[0]?' sel':'')),t=mk('div','mtrack');
       row.setAttribute('role','button');row.tabIndex=0;row.dataset.r=r[0];
-      const go=()=>{reg=reg===r[0]?'':r[0];shown=12;$('pjRegion').value=reg;draw();render()};
+      const go=()=>{ if(reg===r[0]){reg=reg2;reg2=''} else if(reg2===r[0]){reg2=''} else if(!reg){reg=r[0]} else {reg2=r[0]} shown=12;$('pjRegion').value=reg;draw();render()};
       row.onclick=go;row.onkeydown=e=>{if(e.key==='Enter')go()};
       segs(t,r[1],r[2],rm);
       row.append(mk('span','my',r[0]),t,mk('b','',num(cnt(r[1],r[2]))));row.title=r[0]+': '+num(r[2])+' open market, '+num(r[1])+' new';rg.append(row);
@@ -143,21 +144,24 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function market(){
     const card=$('mkCard'), host=$('mkSvg'); if(!card||!M.psf) return;
-    const R=reg||'All', yearly=yr==='all', src=t=>(yearly?M.yearly[t]:M.psf[yr][t])[R], data=src(ty);
+    const cmp=!!reg2&&reg2!==reg, R=reg||'All', yearly=yr==='all', srcR=(t,r)=>(yearly?M.yearly[t]:M.psf[yr][t])[r], src=t=>srcR(t,R), data=src(ty), RB=cmp?reg2:null, dataB=cmp?srcR(ty,RB):null, nm=r=>r==='All'?'All regions':r+' Region', RCOL=['#946a22','#1f6fb2'];
     const N=data.length, LAB=yearly?Array.from({length:N},(_,i)=>String(M.from+i)):MON, scope=yearly?M.from+' to '+CUR:yr;
     card.hidden=false; host.textContent=''; $('mkTip').hidden=true;
-    const rn=reg?reg+' Region':'All regions';
+    const rn=cmp?nm(R)+' vs '+nm(RB):nm(R);
     $('mkTitle').textContent='Price per sq ft, '+rn+', '+scope+TL[ty];
     $('mkSub').textContent='Bottom end (10th percentile), median and top end (90th percentile) of sold psf, '+(yearly?'year by year':'by month')+', with the number of sales underneath';
-    const lines=[['Top end (90th percentile)','#1f6fb2',2,'5 4',2],['Median','#946a22',3,null,1],['Bottom end (10th percentile)','#7d7a72',2,'5 4',0]].map(l=>({n:l[0],c:l[1],w:l[2],d:l[3],v:data.map(x=>x[3]>=MIN_N?x[l[4]]:null)}));
+    const lines1=[['Top end (90th percentile)','#1f6fb2',2,'5 4',2],['Median','#946a22',3,null,1],['Bottom end (10th percentile)','#7d7a72',2,'5 4',0]].map(l=>({n:l[0],c:l[1],w:l[2],d:l[3],v:data.map(x=>x[3]>=MIN_N?x[l[4]]:null)}));
+    const mkL=(dt,col,pre)=>[['top end (90th)',1.8,'5 4',2],['median',3,null,1],['bottom end (10th)',1.8,'5 4',0]].map(l=>({n:pre+l[0],c:col,w:l[1],d:l[2],v:dt.map(x=>x[3]>=MIN_N?x[l[3]]:null)}));
+    const lines=cmp?mkL(data,RCOL[0],nm(R)+': ').concat(mkL(dataB,RCOL[1],nm(RB)+': ')):lines1;
     const lg=$('mkLegend'); lg.textContent='';
-    lines.forEach(l=>{const s=mk('span'),i=mk('i','lg line');i.style.background=l.c;s.append(i,document.createTextNode(l.n));lg.append(s)});
-    [['Open market sales','#e2cf9c','open'],['New sales','#4a6a9c','new']].forEach(p=>{if(ty!=='all'&&ty!==p[2])return;const s=mk('span'),i=mk('i','lg sq');i.style.background=p[1];s.append(i,document.createTextNode(p[0]));lg.append(s)});
+    if(cmp){[[R,RCOL[0]],[RB,RCOL[1]]].forEach(p=>{const s=mk('span'),i=mk('i','lg line');i.style.background=p[1];s.append(i,document.createTextNode(nm(p[0])));lg.append(s)});lg.append(mk('span','','Solid line: median. Dashed: 10th and 90th percentile. Bars: sales (lighter = open market, darker = new). Clear the comparison to see the factors.'))}
+    else lines.forEach(l=>{const s=mk('span'),i=mk('i','lg line');i.style.background=l.c;s.append(i,document.createTextNode(l.n));lg.append(s)});
+    if(!cmp)[['Open market sales','#e2cf9c','open'],['New sales','#4a6a9c','new']].forEach(p=>{if(ty!=='all'&&ty!==p[2])return;const s=mk('span'),i=mk('i','lg sq');i.style.background=p[1];s.append(i,document.createTextNode(p[0]));lg.append(s)});
     const vals=[].concat.apply([],lines.map(l=>l.v)).filter(v=>v!=null);
     if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
     // traits found in more than 60% of the top tenth (and of the bottom tenth) of sales, per period, placed at the median psf of the sales that have them
     const TC=['#c0562b','#2f8f5b','#7b4fb0','#d29b1f','#1f8fa3','#a4442f','#5b6b2a','#b0407f','#3d6fd1','#8a5a2b','#2a8a7a','#c04a8a','#6a6f2a','#9a3fb0','#555'];
-    const FD=Array.from({length:N},(_,i)=>M.fac[ty][R][yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0')]||null);
+    const FD=cmp?Array(N).fill(null):Array.from({length:N},(_,i)=>M.fac[ty][R][yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0')]||null);
     const usedK=side=>[...new Set([].concat.apply([],FD.map(f=>f?f[side].map(x=>x[0]):[])))].sort((a,b)=>a-b);
     const ks=usedK('t'); if(fx!=null&&!ks.includes(fx)) fx=null;
     const pick=k=>{ if(fx===k){fx=null;market();return} if(COMBO){fx=k;market();return}
@@ -181,7 +185,8 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
         s2.setAttribute('role','button');s2.tabIndex=0;s2.onclick=()=>pick(o.k);s2.onkeydown=e=>{if(e.key==='Enter')pick(o.k)};lg.append(s2)});
     }
     if(CE) CE.forEach(e=>{if(e)e.forEach(x=>vals.push(x.m))}); else FD.forEach(f=>{if(f)f.t.forEach(x=>vals.push(x[2]))});
-    const vo=ty==='new'?data.map(()=>0):src('open').map(x=>x[3]), vn=ty==='open'?data.map(()=>0):src('new').map(x=>x[3]), vmax=Math.max.apply(null,vo.map((o,i)=>o+vn[i]))||1;
+    const vsets=(cmp?[[R,RCOL[0]],[RB,RCOL[1]]]:[[R,null]]).map(s=>({r:s[0],c:s[1],vo:ty==='new'?data.map(()=>0):srcR('open',s[0]).map(x=>x[3]),vn:ty==='open'?data.map(()=>0):srcR('new',s[0]).map(x=>x[3])}));
+    const vo=vsets[0].vo, vn=vsets[0].vn, vmax=Math.max.apply(null,[].concat.apply([],vsets.map(s=>s.vo.map((o,i)=>o+s.vn[i]))))||1;
     const W=Math.max(300,host.clientWidth||340), wide=W>=560, vh=wide?84:64, H=(W<520?300:wide?470:340)+vh+22, ml=46, mr=12, mt=10, mb=24, ph=H-mt-mb-vh-22, pw=W-ml-mr, vt=mt+ph+22+(mb-24);
     let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); const pad=(hi-lo)*.08||100, step=[100,200,250,500,1000].find(x=>x>=(hi-lo+2*pad)/4)||1000;
     lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
@@ -192,16 +197,16 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     const vy=v=>vt+vh-v/vmax*vh;
     sv('line',{x1:ml,x2:W-mr,y1:vt+vh,y2:vt+vh,stroke:'#d8d2c4','stroke-width':1},svg);
     for(let i=0;i<N;i++){
-      let h1=vo[i]/vmax*vh, h2=vn[i]/vmax*vh;
-      if(h1) sv('rect',{x:X(i)-bw/2,y:vt+vh-h1,width:bw,height:h1,fill:'#e2cf9c'},svg);
-      if(h2) sv('rect',{x:X(i)-bw/2,y:vt+vh-h1-h2,width:bw,height:h2,fill:'#4a6a9c'},svg);
+      vsets.forEach((s,si)=>{const h1=s.vo[i]/vmax*vh, h2=s.vn[i]/vmax*vh, bx=cmp?X(i)-bw/2+si*bw/2:X(i)-bw/2, bwi=cmp?bw/2:bw;
+        if(h1) sv('rect',{x:bx,y:vt+vh-h1,width:bwi,height:h1,fill:s.c||'#e2cf9c',opacity:s.c?.45:1},svg);
+        if(h2) sv('rect',{x:bx,y:vt+vh-h1-h2,width:bwi,height:h2,fill:s.c||'#4a6a9c'},svg)});
       const tx=sv('text',{x:X(i),y:H-6,'text-anchor':'middle','font-size':11,fill:'#6b6962'},svg);tx.textContent=yearly&&W<520?"'"+LAB[i].slice(2):(W<520&&!yearly&&i%2?'':LAB[i]);
     }
     const vl=sv('text',{x:ml-6,y:vt+9,'text-anchor':'end','font-size':10,fill:'#6b6962'},svg);vl.textContent=num(vmax);
     const vl0=sv('text',{x:ml-6,y:vt+vh,'text-anchor':'end','font-size':10,fill:'#6b6962'},svg);vl0.textContent='0';
     // band between 10th and 90th percentile, then the lines
-    let top='',bot=[];lines[0].v.forEach((v,i)=>{const b=lines[2].v[i];if(v!=null&&b!=null){top+=(top?'L':'M')+X(i)+' '+Y(v);bot.push([X(i),Y(b)])}});
-    if(bot.length>1) sv('path',{d:top+bot.reverse().map(p=>'L'+p[0]+' '+p[1]).join('')+'Z',fill:'#1f6fb2',opacity:.08},svg);
+    (cmp?[0,3]:[0]).forEach(g=>{let top='',bot=[];lines[g].v.forEach((v,i)=>{const b=lines[g+2].v[i];if(v!=null&&b!=null){top+=(top?'L':'M')+X(i)+' '+Y(v);bot.push([X(i),Y(b)])}});
+    if(bot.length>1) sv('path',{d:top+bot.reverse().map(p=>'L'+p[0]+' '+p[1]).join('')+'Z',fill:cmp?lines[g].c:'#1f6fb2',opacity:cmp?.07:.08},svg)});
     lines.forEach(l=>{let d='',pen=false;l.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
       if(d) sv('path',{d,fill:'none',stroke:l.c,'stroke-width':l.w,'stroke-dasharray':l.d||'none','stroke-linejoin':'round','stroke-linecap':'round'},svg);
       l.v.forEach((v,i)=>{if(v!=null)sv('circle',{cx:X(i),cy:Y(v),r:2.6,fill:'#fff',stroke:l.c,'stroke-width':1.6},svg)})});
@@ -223,7 +228,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       lines.forEach(l=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
       if(CE){ if(CE[i]){tip.append(mk('div','pjtl muted','Holding '+M.facs[fx][1]+' constant (median psf, sales):'));CE[i].slice().sort((p,q)=>q.m-p.m).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x.k];dot.style.borderRadius='50%';d.append(dot,document.createTextNode((x.alone?'On its own':'+ '+M.facs[x.k][1])+' $'+num(x.m)+' ('+num(x.n)+')'));tip.append(d)})} }
       else if(FD[i]&&FD[i].t.length){tip.append(mk('div','pjtl muted','Top tenth, share having it (median psf of all sales with it):'));FD[i].t.slice().sort((a,b)=>b[2]-a[2]).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x[0]];dot.style.borderRadius='50%';d.append(dot,document.createTextNode(x[1]+'% '+M.facs[x[0]][1]+' ($'+num(x[2])+')'));tip.append(d)})}
-      tip.append(mk('div','pjtl muted','Sales: '+num(vo[i]+vn[i])+(ty==='all'?' ('+num(vo[i])+' open market, '+num(vn[i])+' new)':'')));
+      vsets.forEach(s=>tip.append(mk('div','pjtl muted',(cmp?nm(s.r)+' sales: ':'Sales: ')+num(s.vo[i]+s.vn[i])+(ty==='all'?' ('+num(s.vo[i])+' open market, '+num(s.vn[i])+' new)':''))));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
       tip.style.left=Math.max(4,Math.min(cb.width-tw-4,x-tw/2))+'px';tip.style.top=(b.top-cb.top+6)+'px';
     };
