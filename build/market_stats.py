@@ -3,7 +3,7 @@ Private condo + apartment transactions (ECs and landed left out), year to date, 
 Run weekly with the other project scripts, after the master parquet is refreshed."""
 import json, pandas as pd
 ROOT="/Volumes/Crucial SSD/Claude AI/data/"
-d=pd.read_parquet(ROOT+"Transactions-data/Mirror/Total Transactions.parquet",columns=['Project Name','Sale Date','Type of Sale','Property Type','Planning Region','Unit Price ($ PSF)','Area (SQFT)','Tenure','Completion Date','Address','Region'])
+d=pd.read_parquet(ROOT+"Transactions-data/Mirror/Total Transactions.parquet",columns=['Purchaser Address Indicator','Planning Area','Project Name','Sale Date','Type of Sale','Property Type','Planning Region','Unit Price ($ PSF)','Area (SQFT)','Tenure','Completion Date','Address','Region'])
 d=d[d['Property Type'].isin(['Condominium','Apartment'])&d['Type of Sale'].isin(['New Sale','Resale','Sub Sale'])]
 last=d['Sale Date'].max(); Y=last.year
 d=d.assign(r=d['Planning Region'].astype(str).str.replace(' Region','',regex=False).str.replace('North East','North-East',regex=False),n=(d['Type of Sale']=='New Sale'))
@@ -36,6 +36,8 @@ fk=pd.read_excel(ROOT+"Fact_Table__Projects_with_MRT_distance_with_PSchool.xlsx"
 dd=dd.merge(fk,on='Project Name',how='left').reset_index(drop=True)
 fl=dd['Address'].str.extract(r'#(\d+)-')[0].astype(float)
 cy=pd.to_numeric(dd['Completion Date'],errors='coerce'); yy=dd['Sale Date'].dt.year
+stt=pd.to_numeric(dd['Tenure'].str.extract(r'from \d+/\d+/(\d{4})')[0],errors='coerce'); trm=pd.to_numeric(dd['Tenure'].str.extract(r'(\d+) yrs')[0],errors='coerce'); rem=trm-(yy-stt)
+pm=dd.groupby('Planning Area')['Unit Price ($ PSF)'].agg(['median','size']); pm=pm[pm['size']>=200]; LOWPA=list(pm[pm['median']<=pm['median'].quantile(.3)].index); print('low-priced areas:',sorted(LOWPA))
 sch=dd['Dist_to_HighDemand_School_km']; mrt=dd['Walking Distance (m)']
 fr=dd['Region'].isin(['CCR','RCR','CCR / RCR']); frh=dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')
 # side 'h' = checked against the top tenth, 'l' = checked against the bottom tenth
@@ -47,13 +49,10 @@ FAC=[('age10','Built in the last 10 years, or still under construction','h',(cy>
  ('free','Freehold or 999 years','h',frh),
  ('small','800 sq ft or smaller','h',dd['Area (SQFT)']<=800),
  ('school','Within 1km of a high demand primary school','h',sch<=1),
- ('old','Older than 10 years','l',cy<yy-10),
- ('lease','Leasehold of 99 years or less','l',~frh),
- ('far','More than 800m from an MRT station','l',mrt>800),
- ('ocr','In the outside central region (OCR)','l',dd['Region']=='OCR'),
- ('lowfl','Below the 6th floor','l',fl<6),
  ('big','Larger than 1,000 sq ft','l',dd['Area (SQFT)']>1000),
- ('noschool','More than 1km from a high demand primary school','l',sch>1)]
+ ('lowpa','In a lower-priced estate (bottom 30% of planning areas by median psf, e.g. Woodlands, Yishun, Jurong West)','l',dd['Planning Area'].isin(LOWPA)),
+ ('rem75','Less than 75 years of lease left','l',rem<75),
+ ('hdb','Bought by an HDB owner (upgrader)','l',dd['Purchaser Address Indicator']=='HDB')]
 for k,l,sd,m in FAC: dd[k]=m.fillna(False).astype(int)
 fac={}
 for ty,mk in TYM:
