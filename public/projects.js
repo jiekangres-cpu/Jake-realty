@@ -168,20 +168,21 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       fetch('market-combos.json').then(r=>r.json()).then(c=>{COMBO=c;fx=k;market()}).catch(()=>{}) };
     const av=a=>a.reduce((x,y)=>x+y,0)/a.length, key=i=>yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0');
     const nF=COMBO?COMBO.n:0, pidx=(a,b)=>{const i=Math.min(a,b),k=Math.max(a,b);return nF+i*nF-i*(i+1)/2+(k-i-1)};
+    const MED=lines1[1].v, ex=(m,i)=>MED[i]==null?null:m-MED[i], sg=d=>(d<0?'\u2212':'+')+'$'+num(Math.abs(Math.round(d)))+' psf', avx=a=>{a=a.filter(x=>x!=null);return a.length?av(a):0};
     let CE=null; // combo mode: per period, [{k, m, n, alone}]
     if(fx!=null&&COMBO){
       CE=Array.from({length:N},(_,i)=>{const row=COMBO.d[ty][R][key(i)]; if(!row) return null; const o=[]; if(row[2*fx]) o.push({k:fx,m:row[2*fx],n:row[2*fx+1],alone:true});
         for(let x=0;x<nF;x++){ if(x===fx) continue; const ix=pidx(fx,x); if(row[2*ix]) o.push({k:x,m:row[2*ix],n:row[2*ix+1]}) } return o.length?o:null});
-      const h=mk('span','','Holding '+M.facs[fx][1]+' constant: median psf of sales with it, and with it plus:');h.style.fontWeight='600';lg.append(h);
+      const h=mk('span','','Holding '+M.facs[fx][1]+' constant: median psf above the market median, on its own and with:');h.style.fontWeight='600';lg.append(h);
       const kk=[...new Set([].concat.apply([],CE.map(e=>e?e.map(x=>x.k):[])))];
-      kk.map(k=>{const es=CE.map(e=>e?e.find(x=>x.k===k):null).filter(Boolean);return {k,m:Math.round(av(es.map(e=>e.m))),n:Math.round(av(es.map(e=>e.n)))}}).sort((p,q)=>q.m-p.m).forEach(o=>{
+      kk.map(k=>{const es=CE.map((e,i)=>{const x=e?e.find(x=>x.k===k):null;return x?{m:x.m,n:x.n,d:ex(x.m,i)}:null}).filter(Boolean);return {k,m:Math.round(av(es.map(e=>e.d==null?0:e.d))),n:Math.round(av(es.map(e=>e.n)))}}).sort((p,q)=>q.m-p.m).forEach(o=>{
         const s2=mk('span','pjkey on'),i=mk('i','lg sq');i.style.background=o.k===fx?'#fff':TC[o.k];i.style.borderRadius='50%';if(o.k===fx){i.style.border='2px solid '+TC[fx]}
-        s2.append(i,document.createTextNode((o.k===fx?M.facs[fx][1]+' on its own':'+ '+M.facs[o.k][1])+' · $'+num(o.m)));s2.setAttribute('role','button');s2.tabIndex=0;s2.title=o.k===fx?'Click to clear':'Click to hold this one constant instead';s2.onclick=o.k===fx?()=>pick(fx):()=>{fx=null;pick(o.k)};s2.onkeydown=e=>{if(e.key==='Enter')s2.onclick()};lg.append(s2)});
+        s2.append(i,document.createTextNode((o.k===fx?M.facs[fx][1]+' on its own':'+ '+M.facs[o.k][1])+' · '+sg(o.m)));s2.setAttribute('role','button');s2.tabIndex=0;s2.title=o.k===fx?'Click to clear':'Click to hold this one constant instead';s2.onclick=o.k===fx?()=>pick(fx):()=>{fx=null;pick(o.k)};s2.onkeydown=e=>{if(e.key==='Enter')s2.onclick()};lg.append(s2)});
       const c=mk('span','pjkey clr','Clear');c.setAttribute('role','button');c.tabIndex=0;c.onclick=()=>pick(fx);c.onkeydown=e=>{if(e.key==='Enter')pick(fx)};lg.append(c);
     } else if(ks.length){
-      const h=mk('span','','Top tenth: share having it · median psf of all sales with it. Click one to see it combined with the others:');h.style.fontWeight='600';lg.append(h);
-      ks.map(k=>{const es=FD.map(f=>f?f.t.find(x=>x[0]===k):null).filter(Boolean);return {k,p:Math.round(av(es.map(e=>e[1]))),m:Math.round(av(es.map(e=>e[2])))}}).sort((p,q)=>q.m-p.m).forEach(o=>{
-        const s2=mk('span','pjkey'),i=mk('i','lg sq');i.style.background=TC[o.k];i.style.borderRadius='50%';s2.append(i,mk('b','',o.p+'%'),document.createTextNode(' '+M.facs[o.k][1]+' · $'+num(o.m)));
+      const h=mk('span','','Top tenth: share having it · median psf of all sales with it, above the market median. Click one to see it combined with the others:');h.style.fontWeight='600';lg.append(h);
+      ks.map(k=>{const es=FD.map((f,i)=>{const x=f?f.t.find(x=>x[0]===k):null;return x?{p:x[1],d:ex(x[2],i)}:null}).filter(Boolean);return {k,p:Math.round(av(es.map(e=>e.p))),m:avx(es.map(e=>e.d))}}).sort((p,q)=>q.m-p.m).forEach(o=>{
+        const s2=mk('span','pjkey'),i=mk('i','lg sq');i.style.background=TC[o.k];i.style.borderRadius='50%';s2.append(i,mk('b','',o.p+'%'),document.createTextNode(' '+M.facs[o.k][1]+' · '+sg(o.m)));
         s2.setAttribute('role','button');s2.tabIndex=0;s2.onclick=()=>pick(o.k);s2.onkeydown=e=>{if(e.key==='Enter')pick(o.k)};lg.append(s2)});
     }
     if(CE) CE.forEach(e=>{if(e)e.forEach(x=>vals.push(x.m))}); else FD.forEach(f=>{if(f)f.t.forEach(x=>vals.push(x[2]))});
@@ -230,8 +231,8 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       guide.setAttribute('x1',X(i));guide.setAttribute('x2',X(i));guide.setAttribute('opacity',1);
       tip.textContent='';tip.append(mk('b','',yearly?(LAB[i]===CUR?LAB[i]+' (to '+M.to+')':LAB[i]):MON[i]+' '+yr));
       lines.forEach(l=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
-      if(CE){ if(CE[i]){tip.append(mk('div','pjtl muted','Holding '+M.facs[fx][1]+' constant (median psf, sales):'));CE[i].slice().sort((p,q)=>q.m-p.m).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x.k];dot.style.borderRadius='50%';d.append(dot,document.createTextNode((x.alone?'On its own':'+ '+M.facs[x.k][1])+' $'+num(x.m)+' ('+num(x.n)+')'));tip.append(d)})} }
-      else if(FD[i]&&FD[i].t.length){tip.append(mk('div','pjtl muted','Top tenth, share having it (median psf of all sales with it):'));FD[i].t.slice().sort((a,b)=>b[2]-a[2]).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x[0]];dot.style.borderRadius='50%';d.append(dot,document.createTextNode(x[1]+'% '+M.facs[x[0]][1]+' ($'+num(x[2])+')'));tip.append(d)})}
+      if(CE){ if(CE[i]){tip.append(mk('div','pjtl muted','Holding '+M.facs[fx][1]+' constant (median psf above market median):'));CE[i].slice().sort((p,q)=>q.m-p.m).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x.k];dot.style.borderRadius='50%';d.append(dot,document.createTextNode((x.alone?'On its own':'+ '+M.facs[x.k][1])+' '+(MED[i]==null?'$'+num(x.m):sg(x.m-MED[i]))+' ('+num(x.n)+' sales)'));tip.append(d)})} }
+      else if(FD[i]&&FD[i].t.length){tip.append(mk('div','pjtl muted','Top tenth, share having it (median psf of all sales with it, above the market median):'));FD[i].t.slice().sort((a,b)=>b[2]-a[2]).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x[0]];dot.style.borderRadius='50%';d.append(dot,document.createTextNode(x[1]+'% '+M.facs[x[0]][1]+' ('+(MED[i]==null?'$'+num(x[2]):sg(x[2]-MED[i]))+')'));tip.append(d)})}
       vsets.forEach(s=>tip.append(mk('div','pjtl muted',(cmp?nm(s.r)+' sales: ':'Sales: ')+num(s.vo[i]+s.vn[i])+(ty==='all'?' ('+num(s.vo[i])+' open market, '+num(s.vn[i])+' new)':''))));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
       tip.style.left=Math.max(4,Math.min(cb.width-tw-4,x-tw/2))+'px';tip.style.top=(b.top-cb.top+6)+'px';
