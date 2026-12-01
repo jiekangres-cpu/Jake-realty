@@ -196,7 +196,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
     const X=i=>ml+(i+.5)*pw/N, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph, bw=Math.min(34,pw/N*.62);
     const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img','aria-label':$('mkTitle').textContent},host); svg.style.display='block';
-    for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#6b6962'},svg);tx.textContent='$'+num(v)}
+    for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#4a4843'},svg);tx.textContent='$'+num(v)}
     // volume bars (stacked open market + new)
     const vy=v=>vt+vh-v/vmax*vh;
     sv('line',{x1:ml,x2:W-mr,y1:vt+vh,y2:vt+vh,stroke:'#d8d2c4','stroke-width':1},svg);
@@ -204,10 +204,10 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       vsets.forEach((s,si)=>{const h1=s.vo[i]/vmax*vh, h2=s.vn[i]/vmax*vh, bx=cmp?X(i)-bw/2+si*bw/2:X(i)-bw/2, bwi=cmp?bw/2:bw;
         if(h1) sv('rect',{x:bx,y:vt+vh-h1,width:bwi,height:h1,fill:s.c||'#e2cf9c',opacity:s.c?.45:1},svg);
         if(h2) sv('rect',{x:bx,y:vt+vh-h1-h2,width:bwi,height:h2,fill:s.c||'#4a6a9c'},svg)});
-      const tx=sv('text',{x:X(i),y:H-6,'text-anchor':'middle','font-size':11,fill:'#6b6962'},svg);tx.textContent=yearly&&W<520?"'"+LAB[i].slice(2):(W<520&&!yearly&&i%2?'':LAB[i]);
+      const tx=sv('text',{x:X(i),y:H-6,'text-anchor':'middle','font-size':11,fill:'#4a4843'},svg);tx.textContent=yearly&&W<520?"'"+LAB[i].slice(2):(W<520&&!yearly&&i%2?'':LAB[i]);
     }
-    const vl=sv('text',{x:ml-6,y:vt+9,'text-anchor':'end','font-size':10,fill:'#6b6962'},svg);vl.textContent=num(vmax);
-    const vl0=sv('text',{x:ml-6,y:vt+vh,'text-anchor':'end','font-size':10,fill:'#6b6962'},svg);vl0.textContent='0';
+    const vl=sv('text',{x:ml-6,y:vt+9,'text-anchor':'end','font-size':10,fill:'#4a4843'},svg);vl.textContent=num(vmax);
+    const vl0=sv('text',{x:ml-6,y:vt+vh,'text-anchor':'end','font-size':10,fill:'#4a4843'},svg);vl0.textContent='0';
     // band between 10th and 90th percentile, then the lines
     (cmp?[0,3]:[0]).forEach(g=>{let top='',bot=[];lines[g].v.forEach((v,i)=>{const b=lines[g+2].v[i];if(v!=null&&b!=null){top+=(top?'L':'M')+X(i)+' '+Y(v);bot.push([X(i),Y(b)])}});
     if(bot.length>1) sv('path',{d:top+bot.reverse().map(p=>'L'+p[0]+' '+p[1]).join('')+'Z',fill:cmp?lines[g].c:'#1f6fb2',opacity:cmp?.07:.08},svg)});
@@ -300,9 +300,9 @@ function renderChart(){
   const X=i=>ml+(i+.5)*pw/NP, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph, bw=pw/NP*.62;
   const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img','aria-label':'Price per sq ft for '+proj.name+' against its district and region, with new and open market sales volume (this project only)'},host);
   svg.style.display='block';
-  for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#6b6962'},svg);tx.textContent='$'+num(Math.round(v))}
-  for(let t=0;t<=2;t++){const v=Math.round(vmax*t/2), y=mt+ph-barH*(v/vmax);const tx=sv('text',{x:W-mr+5,y:y+4,'font-size':10.5,fill:'#6b6962'},svg);tx.textContent=v}
-  const lab=sv('text',{x:W-mr+5,y:mt+ph-barH-8,'font-size':10,fill:'#6b6962'},svg);lab.textContent='sales';
+  for(let v=lo;v<=hi+1e-6;v+=step){const y=Y(v);sv('line',{x1:ml,x2:W-mr,y1:y,y2:y,stroke:'#e9e4d8','stroke-width':1},svg);const tx=sv('text',{x:ml-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#4a4843'},svg);tx.textContent='$'+num(Math.round(v))}
+  for(let t=0;t<=2;t++){const v=Math.round(vmax*t/2), y=mt+ph-barH*(v/vmax);const tx=sv('text',{x:W-mr+5,y:y+4,'font-size':10.5,fill:'#4a4843'},svg);tx.textContent=v}
+  const lab=sv('text',{x:W-mr+5,y:mt+ph-barH-8,'font-size':10,fill:'#4a4843'},svg);lab.textContent='sales';
   // bars
   for(let i=0;i<NP;i++){
     const r=VR[i]||0, n=inclNew?(VN[i]||0):0, x=X(i)-bw/2, base=mt+ph;
@@ -311,7 +311,7 @@ function renderChart(){
     if(n) sv('rect',{x,y:base-hr-hn,width:bw,height:hn,fill:CL.nw,opacity:.85,rx:1.5},svg);
   }
   // x labels
-  for(let i=0;i<NP;i++){ if(i%(W<520?4:2)===0){const tx=sv('text',{x:X(i)+pw/NP*.5,y:H-8,'text-anchor':'middle','font-size':11,fill:'#6b6962'},svg);tx.textContent=PER[i].slice(0,4)} }
+  for(let i=0;i<NP;i++){ if(i%(W<520?4:2)===0){const tx=sv('text',{x:X(i)+pw/NP*.5,y:H-8,'text-anchor':'middle','font-size':11,fill:'#4a4843'},svg);tx.textContent=PER[i].slice(0,4)} }
   // lines
   const line=(arr,color,w,dash,dots)=>{
     let d='',pen=false; arr.forEach((v,i)=>{if(v==null)return;d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
