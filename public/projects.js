@@ -181,7 +181,9 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       const c=mk('span','pjkey clr','Clear');c.setAttribute('role','button');c.tabIndex=0;c.onclick=()=>pick(fx);c.onkeydown=e=>{if(e.key==='Enter')pick(fx)};lg.append(c);
     } else if(ks.length){
       const h=mk('span','','Top tenth: share having it · median psf of all sales with it, above the market median. Click one to see it combined with the others:');h.style.fontWeight='600';lg.append(h);
-      ks.map(k=>{const es=FD.map((f,i)=>{const x=f?f.t.find(x=>x[0]===k):null;return x?{p:x[1],d:ex(x[2],i)}:null}).filter(Boolean);return {k,p:Math.round(av(es.map(e=>e.p))),m:avx(es.map(e=>e.d))}}).sort((p,q)=>q.m-p.m).forEach(o=>{
+      const KS=ks.map(k=>{const es=FD.map((f,i)=>{const x=f?f.t.find(x=>x[0]===k):null;return x?{p:x[1],d:ex(x[2],i)}:null}).filter(Boolean);return {k,p:Math.round(av(es.map(e=>e.p))),m:avx(es.map(e=>e.d))}});
+      const big=KS.slice().sort((p,q)=>q.p-p.p)[0], ages=KS.filter(o=>o.k<2); if(big){const bs=mk('span','',(ages.length&&ages.includes(big)?'Age is the largest factor: ':'Largest factor: ')+M.facs[big.k][1]+' is found in '+big.p+'% of the top tenth.'+(ages.length&&ages.includes(big)?' Projects not yet completed count as young.':''));bs.style.display='block';bs.style.marginBottom='4px';lg.append(bs)}
+      KS.sort((p,q)=>q.m-p.m).forEach(o=>{
         const s2=mk('span','pjkey'),i=mk('i','lg sq');i.style.background=TC[o.k];i.style.borderRadius='50%';s2.append(i,mk('b','',o.p+'%'),document.createTextNode(' '+M.facs[o.k][1]+' · '+sg(o.m)));
         s2.setAttribute('role','button');s2.tabIndex=0;s2.onclick=()=>pick(o.k);s2.onkeydown=e=>{if(e.key==='Enter')pick(o.k)};lg.append(s2)});
     }
