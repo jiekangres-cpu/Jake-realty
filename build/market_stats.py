@@ -50,6 +50,7 @@ FAC=[('age10','Under 10 yrs old','h',(cy>=yy-10)|cy.isna()),
  ('small','800 sq ft or less','h',dd['Area (SQFT)']<=800),
  ('school','Within 1km of top school','h',sch<=1)]
 for k,l,sd,m in FAC: dd[k]=m.fillna(False).astype(int)
+dd['age']=(yy-cy).clip(lower=0).fillna(0)  # building age at sale in years; projects not yet completed count as 0
 fac={}; combos={}
 for ty,mk in TYM:
     gt=dd[mk(dd)]
@@ -58,6 +59,11 @@ for ty,mk in TYM:
         base={k:g.groupby('yr')[k].mean() for k,_,_,_ in FAC}; out_r={}
         for P in ('yr','ym'):
             q9=g.groupby(P)['px'].transform(lambda s:s.quantile(.9)); q1=g.groupby(P)['px'].transform(lambda s:s.quantile(.1))
+            q4=g.groupby(P)['px'].transform(lambda s:s.quantile(.4)); q6=g.groupby(P)['px'].transform(lambda s:s.quantile(.6)); nn=g.groupby(P).size()
+            for nm_,mk_ in ((0,g['px']<=q1),(1,(g['px']>=q4)&(g['px']<=q6)),(2,g['px']>=q9)):
+                am=g[mk_].groupby(P)['age'].median()
+                for per in am.index:
+                    if nn[per]>=MIN_N: out_r.setdefault(str(per),{'t':[],'b':[]}).setdefault('a',[0,0,0])[nm_]=round(float(am[per]),1)
             for sd,mask in (('h',g['px']>=q9),):
                 gm=g[mask]; n=gm.groupby(P).size()
                 for i,(k,lab,fs,_) in enumerate(FAC):
