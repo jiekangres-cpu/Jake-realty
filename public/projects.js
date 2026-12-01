@@ -134,13 +134,14 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     body.append(mk('p','fine','Tap a year to focus on it, or the tan or blue part of a bar to show only open market (resale and sub sales) or only new sales. Earlier years are full calendar years, '+CUR+' runs to '+M.to+'.'));
     body.append(mk('p','fine',(ALL?YL+': ':sy===CUR?sy+' so far: ':sy+': ')+'new sales '+num(nwS)+' · open market '+num(opS)+' ('+num(Yv.resale)+' resale, '+num(Yv.sub)+' sub sales). Executive condominiums and landed homes are not included. Source: URA.'));
     const rm=Math.max.apply(null,Yv.region.concat(Yv.dist).map(r=>cnt(r[1],r[2])))||1;
+    const RT=Yv.region.reduce((a,r)=>a+cnt(r[1],r[2]),0);
     const bars2=(list,box2)=>list.forEach(r=>{
       const row=mk('div','mrow pick'+(reg===r[0]||reg2===r[0]?' sel':'')),t=mk('div','mtrack');
       row.setAttribute('role','button');row.tabIndex=0;row.dataset.r=r[0];
       const go=()=>{ if(reg===r[0]){reg=reg2;reg2=''} else if(reg2===r[0]){reg2=''} else if(!reg){reg=r[0]} else {reg2=r[0]} shown=12;$('pjRegion').value=reg;draw();render()};
       row.onclick=go;row.onkeydown=e=>{if(e.key==='Enter')go()};
       segs(t,r[1],r[2],rm);
-      const lb=mk('span','my',r[0]);if(r[0][0]==='D'){const nm=(SCL[r[0]]||'').replace(/^D\d+\s*/,'');if(nm)lb.append(mk('small','dnm',' '+nm))}row.append(lb,t,mk('b','',num(cnt(r[1],r[2]))));row.title=(SCL[r[0]]||r[0])+': '+num(r[2])+' open market, '+num(r[1])+' new';box2.append(row);
+      const lb=mk('span','my',r[0]);if(r[0][0]==='D'){const nm=(SCL[r[0]]||'').replace(/^D\d+\s*/,'');if(nm)lb.append(mk('small','dnm',' '+nm))}const pc=mk('b','',num(cnt(r[1],r[2])));if(RT)pc.append(mk('small','pct',(100*cnt(r[1],r[2])/RT<1?'<1':Math.round(100*cnt(r[1],r[2])/RT))+'%'));row.append(lb,t,pc);row.title=(SCL[r[0]]||r[0])+': '+num(r[2])+' open market, '+num(r[1])+' new';box2.append(row);
     });
     const rg=mk('div','mreg');rg.append(mk('h4','',YL+' by market segment'+TL[ty]),mk('p','fine','Tap a segment or district to see its price range in the chart and filter the project table. Tap a second one to compare the two; tap a selected one to drop it. Tenure does not change these volumes.'));
     bars2(Yv.region,rg);
