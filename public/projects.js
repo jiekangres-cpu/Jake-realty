@@ -141,7 +141,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     });
     const rg=mk('div','mreg');rg.append(mk('h4','',sy+' by market segment'+TL[ty]),mk('p','fine','Tap a segment or district to see its price range in the chart and filter the project table. Tap a second one to compare the two; tap a selected one to drop it. Tenure does not change these volumes.'));
     bars2(Yv.region,rg);
-    const dt=document.createElement('details');dt.className='mdist';dt.open=!!(/^D/.test(reg)||/^D/.test(reg2));const sm=document.createElement('summary');sm.textContent='By district ('+Yv.dist.length+')';dt.append(sm);bars2(Yv.dist,dt);rg.append(dt);
+    const dt=document.createElement('details');dt.className='mdist';dt.open=!!(/^D/.test(reg)||/^D/.test(reg2));const sm=document.createElement('summary');sm.textContent='By district, most sales first ('+Yv.dist.length+')';dt.append(sm);bars2(Yv.dist.slice().sort((a,b)=>cnt(b[1],b[2])-cnt(a[1],a[2])),dt);rg.append(dt);
     body.append(rg);
     box.hidden=false;
     market();
