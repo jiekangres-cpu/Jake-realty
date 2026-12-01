@@ -6,10 +6,13 @@ public/projects-rows.js (window.PROJECTS.rows, loaded only on projects.html) and
 Periods are half-years from 2017. Open market = Resale + Sub Sale. Table sold psf = median 2026 open market psf; gap only where there are listings and 5+ open market sales.
 Categories: strata (condo, apartment, mixed), ec (executive condominium), landed (terrace, semi-d, detached). Segment lines compare like with like.
 Bedroom filter uses Confirmed and Confirmed (stack) tags only (key 0 = all rows, whatever the tag)."""
-import json, re, os, glob, numpy as np, pandas as pd
+import json, re, os, sys, glob, numpy as np, pandas as pd
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from segments import segments
 ROOT="/Volumes/Crucial SSD/Claude AI/data/"
 YEAR=2026; MIN_GAP=5
-d=pd.read_parquet(ROOT+"Transactions-data/Mirror/Total Transactions.parquet",columns=['Project Name','Unit Price ($ PSF)','Sale Date','Type of Sale','Property Type','Postal District','Planning Region','Size (Bedrooms)','Bedroom Status'])
+d=pd.read_parquet(ROOT+"Transactions-data/Mirror/Total Transactions.parquet",columns=['Project Name','Unit Price ($ PSF)','Sale Date','Type of Sale','Property Type','Postal District','Planning Region','Size (Bedrooms)','Bedroom Status','Region'])
+d=d.rename(columns={'Region':'MktRegion'})   # URA segment label (CCR, RCR, OCR or two); 'Region' below is the planning region
 d=d[d['Type of Sale'].isin(['New Sale','Resale','Sub Sale'])&d['Unit Price ($ PSF)'].notna()&(d['Unit Price ($ PSF)']>0)].copy()
 d=d[d['Sale Date']>='2017-01-01']
 d['p']=(d['Sale Date'].dt.year-2017)*2+(d['Sale Date'].dt.month>6).astype(int)
@@ -54,6 +57,8 @@ ask={}
 for r in (P.get('rows') or []): ask[nk(r[ci['name']])]=r   # PropertyGuru asking data, scraped large condos
 ft=pd.read_excel(ROOT+"Fact_Table__Projects_with_MRT_distance_with_PSchool.xlsx")
 ft=ft[ft['Status'].isna()].copy()
+d['seg']=segments(d[['Project Name']].assign(Region=d['MktRegion']),ft)   # CCR / RCR / OCR per sale (approximate for projects the data labels as straddling two)
+SEGP=d.dropna(subset=['seg']).groupby('nk')['seg'].agg(lambda x:x.value_counts().index[0]).to_dict()
 def tc(s):
     s=str(s).strip().title()
     for a,b in ((" Of "," of "),(" At "," at "),(" And "," and "),(" The "," the "),("'S","'s"),(" Ec"," EC"),(" Ii"," II"),(" Iii"," III")): s=s.replace(a,b)
@@ -81,8 +86,8 @@ for _,f in ft.sort_values('Project Name').iterrows():
     else: nopsales+=1
     listings=a[ci['listings']] if a else 0; askp=a[ci['askPsf']] if a else None
     gap=round((askp/sold-1)*100,1) if (askp and sold and txns>=MIN_GAP) else None
-    rows.append([name,listings,askp,txns,sold,gap,reg,ten,age,units,slug,cat])
-cols=["name","listings","askPsf","txns","soldPsf","premium","region","tenure","age","units","slug","cat"]
+    rows.append([name,listings,askp,txns,sold,gap,SEGP.get(key,''),ten,age,units,slug,cat,('D'+dist) if dist else ''])
+cols=["name","listings","askPsf","txns","soldPsf","premium","region","tenure","age","units","slug","cat","dist"]
 P.pop('rows',None); P['cols']=cols; P['periods']=LAB; P['all']=len(rows)
 open("public/projects-data.js","w").write("window.PROJECTS="+json.dumps(P,separators=(',',':'))+";\n")
 open("public/projects-rows.js","w").write("window.PROJECTS.rows="+json.dumps(rows,separators=(',',':'))+";\n")

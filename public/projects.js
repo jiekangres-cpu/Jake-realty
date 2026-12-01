@@ -32,15 +32,16 @@ cards.forEach(c=>{
 if(!$('pjBody')) return;
 // table
 const C={}; D.cols.forEach((k,i)=>C[k]=i);
-let sortK='txns', dir=-1, q='', reg='', reg2='', typ='', shown=12;
+let sortK='txns', dir=-1, q='', reg='', reg2='', typ='', tn='', shown=12;
 const CATL={strata:'Condo or apartment',ec:'Executive condominium',landed:'Landed'};
 if($('pjN')) $('pjN').textContent=num(D.rows.length);
 const Y_=String((D.periods&&D.periods.length?D.periods[D.periods.length-1]:'2026').slice(0,4));
-const regs=[...new Set(D.rows.map(r=>r[C.region]).filter(Boolean))].sort();
-regs.forEach(r=>{const o=mk('option','',r);o.value=r;$('pjRegion').append(o)});
+const SCOPES=(window.MSTATS&&window.MSTATS.scopes||[]).filter(s=>s[0]!=='All');
+const inSc=(r,s)=>s.charAt(0)==='D'?r[C.dist]===s:r[C.region]===s;
+(function(){const g1=document.createElement('optgroup'),g2=document.createElement('optgroup');g1.label='Market segment';g2.label='District';SCOPES.forEach(s=>{const o=mk('option','',s[1]);o.value=s[0];(s[0].charAt(0)==='D'?g2:g1).append(o)});$('pjRegion').append(g1,g2)})();
 function rows(){
   const t=q.trim().toLowerCase();
-  let a=D.rows.filter(r=>(!reg||r[C.region]===reg||(reg2&&r[C.region]===reg2))&&(!typ||r[C.cat]===typ)&&(!t||r[C.name].toLowerCase().includes(t)));
+  let a=D.rows.filter(r=>(!reg||inSc(r,reg)||(reg2&&inSc(r,reg2)))&&(!tn||(tn==='f')===(r[C.tenure]==='Freehold'))&&(!typ||r[C.cat]===typ)&&(!t||r[C.name].toLowerCase().includes(t)));
   a.sort((x,y)=>{const A=x[C[sortK]],B=y[C[sortK]];if(A==null&&B==null)return 0;if(A==null)return 1;if(B==null)return -1;return (typeof A==='string'?A.localeCompare(B):A-B)*dir||y[C.txns]-x[C.txns]});
   return a;
 }
@@ -50,7 +51,7 @@ function draw(){
     const tr=document.createElement('tr'),td=document.createElement('td');
     if(r[C.slug]){tr.className='pick';tr.tabIndex=0;tr.onclick=()=>pickProject(r[C.slug],true);tr.onkeydown=e=>{if(e.key==='Enter')pickProject(r[C.slug],true)}}
     td.append(mk('span','pn',r[C.name]));
-    const meta=[CATL[r[C.cat]],r[C.listings]?r[C.listings]+' listing'+(r[C.listings]>1?'s':''):'',r[C.region],r[C.tenure]==='Freehold'?'Freehold':'99-yr',r[C.age]!=null?r[C.age]+' yrs old':'',r[C.slug]?'':'No sales since 2017'].filter(Boolean).join(' · ');
+    const meta=[CATL[r[C.cat]],r[C.listings]?r[C.listings]+' listing'+(r[C.listings]>1?'s':''):'',[r[C.region],r[C.dist]].filter(Boolean).join(' '),r[C.tenure]==='Freehold'?'Freehold':'99-yr',r[C.age]!=null?r[C.age]+' yrs old':'',r[C.slug]?'':'No sales since 2017'].filter(Boolean).join(' · ');
     td.append(mk('small','',meta));
     const dash='–', gv=r[C.premium];
     const g=mk('td','n g '+(gv!=null&&gv<=0?'dn':''),gv!=null?sgn(gv):dash);
@@ -78,8 +79,10 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
 // market stats and price chart, driven by three dropdown filters (year, region, sale type)
 (function(){
   const M=window.MSTATS, box=$('pjStats'); if(!M||!box) return;
-  const MIN_N=8, ys=Object.keys(M.years).sort(), CUR=String(M.year), REGS=M.years[CUR].region.map(r=>r[0]);
-  let fx=null, COMBO=null; // fx: a trait held constant, COMBO: median psf of trait pairs (loaded on first click)
+  const MIN_N=8, ys=Object.keys(M.years).sort(), CUR=String(M.year), SCL=Object.fromEntries(M.scopes), TS=()=>tn==='f'?'_f':tn==='l'?'_l':'', TT=()=>tn==='f'?', freehold':tn==='l'?', leasehold':'', FACS={}, CMBS={};
+  const ld=(store,pre,key,cb)=>{ if(store[key]) return store[key]; if(!store['_'+key]){ store['_'+key]=1; fetch('mk/'+pre+'-'+key+'.json').then(r=>r.json()).then(j=>{store[key]=j;cb()}).catch(()=>{}) } return null };
+  const SCOPEOPTS=['Market segment'].concat(M.scopes.filter(x=>x[0][0]!=='D'&&x[0]!=='All'),['District'],M.scopes.filter(x=>x[0][0]==='D'));
+  let fx=null; // fx: a trait held constant; trait pairs load on first click
   let yr='all', ty='all'; // yr: 'all' or a year string; ty: all | open | new; region state is the shared `reg`
   const nw=y=>M.years[y].new, op=y=>M.years[y].resale+M.years[y].sub;
   const cnt=(n,o)=>ty==='new'?n:ty==='open'?o:n+o;
@@ -87,11 +90,12 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
   const per=y=>y===CUR?'1 Jan to '+M.to+' '+y:'1 Jan to 31 Dec '+y;
   // filters (built once)
   const fl=mk('div','mfilters');
-  const sel=(label,id,opts,onch)=>{const w=mk('label','mf');w.append(mk('span','',label));const s=document.createElement('select');s.id=id;opts.forEach(o=>{const e=mk('option','',o[1]);e.value=o[0];s.append(e)});s.onchange=()=>onch(s.value);w.append(s);fl.append(w);return s};
+  const sel=(label,id,opts,onch)=>{const w=mk('label','mf');w.append(mk('span','',label));const s=document.createElement('select');s.id=id;let grp=null;opts.forEach(o=>{if(typeof o==='string'){grp=document.createElement('optgroup');grp.label=o;s.append(grp);return}const e=mk('option','',o[1]);e.value=o[0];(grp||s).append(e)});s.onchange=()=>onch(s.value);w.append(s);fl.append(w);return s};
   const sYear=sel('Year','mfYear',[['all','All years']].concat(ys.slice().reverse().map(y=>[y,y===CUR?y+' (to '+M.to+')':y])),v=>{yr=v;render()});
-  const sReg=sel('Region','mfReg',[['','All regions']].concat(REGS.map(r=>[r,r])),v=>{reg=v;shown=12;$('pjRegion').value=reg;draw();render()});
-  const sReg2=sel('Compare with','mfReg2',[['','No comparison']].concat(REGS.map(r=>[r,r])),v=>{reg2=v;shown=12;draw();render()});
+  const sReg=sel('Region or district','mfReg',[['','All regions']].concat(SCOPEOPTS),v=>{reg=v;shown=12;$('pjRegion').value=reg;draw();render()});
+  const sReg2=sel('Compare with','mfReg2',[['','No comparison']].concat(SCOPEOPTS),v=>{reg2=v;shown=12;draw();render()});
   const sTy=sel('Sale type','mfTy',[['all','All sales'],['open','Open market only'],['new','New sales only']],v=>{ty=v;render()});
+  const sTen=sel('Tenure','mfTen',[['','All tenures'],['f','Freehold (incl. 999-year)'],['l','Leasehold']],v=>{tn=v;shown=12;draw();render()});
   box.append(fl);
   const body=mk('div','mbody'); box.append(body);
   function segs(track,n,o,scale,pickYear){
@@ -106,7 +110,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     });
   }
   function render(){
-    sYear.value=yr; sReg.value=reg||''; sReg2.value=reg2||''; sTy.value=ty;
+    sYear.value=yr; sReg.value=reg||''; sReg2.value=reg2||''; sTy.value=ty; sTen.value=tn;
     const sy=yr==='all'?CUR:yr;   // the numbers panel needs one year: the chosen one, else the current year
     body.textContent='';
     const Yv=M.years[sy], total=cnt(nw(sy),op(sy));
@@ -126,16 +130,18 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     body.append(bars);
     body.append(mk('p','fine','Tap a year to focus on it, or the tan or blue part of a bar to show only open market (resale and sub sales) or only new sales. Earlier years are full calendar years, '+CUR+' runs to '+M.to+'.'));
     body.append(mk('p','fine',(sy===CUR?sy+' so far: ':sy+': ')+'new sales '+num(nw(sy))+' · open market '+num(op(sy))+' ('+num(Yv.resale)+' resale, '+num(Yv.sub)+' sub sales). Executive condominiums and landed homes are not included. Source: URA.'));
-    const rg=mk('div','mreg');rg.append(mk('h4','',sy+' by planning region'+TL[ty]),mk('p','fine','Tap a region to see its price range in the chart and filter the project table. Tap a second region to compare the two; tap a selected region to drop it.'));
-    const rm=Math.max.apply(null,Yv.region.map(r=>cnt(r[1],r[2])))||1;
-    Yv.region.forEach(r=>{
+    const rm=Math.max.apply(null,Yv.region.concat(Yv.dist).map(r=>cnt(r[1],r[2])))||1;
+    const bars2=(list,box2)=>list.forEach(r=>{
       const row=mk('div','mrow pick'+(reg===r[0]||reg2===r[0]?' sel':'')),t=mk('div','mtrack');
       row.setAttribute('role','button');row.tabIndex=0;row.dataset.r=r[0];
       const go=()=>{ if(reg===r[0]){reg=reg2;reg2=''} else if(reg2===r[0]){reg2=''} else if(!reg){reg=r[0]} else {reg2=r[0]} shown=12;$('pjRegion').value=reg;draw();render()};
       row.onclick=go;row.onkeydown=e=>{if(e.key==='Enter')go()};
       segs(t,r[1],r[2],rm);
-      row.append(mk('span','my',r[0]),t,mk('b','',num(cnt(r[1],r[2]))));row.title=r[0]+': '+num(r[2])+' open market, '+num(r[1])+' new';rg.append(row);
+      row.append(mk('span','my',r[0]),t,mk('b','',num(cnt(r[1],r[2]))));row.title=(SCL[r[0]]||r[0])+': '+num(r[2])+' open market, '+num(r[1])+' new';box2.append(row);
     });
+    const rg=mk('div','mreg');rg.append(mk('h4','',sy+' by market segment'+TL[ty]),mk('p','fine','Tap a segment or district to see its price range in the chart and filter the project table. Tap a second one to compare the two; tap a selected one to drop it. Tenure does not change these volumes.'));
+    bars2(Yv.region,rg);
+    const dt=document.createElement('details');dt.className='mdist';dt.open=!!(/^D/.test(reg)||/^D/.test(reg2));const sm=document.createElement('summary');sm.textContent='By district ('+Yv.dist.length+')';dt.append(sm);bars2(Yv.dist,dt);rg.append(dt);
     body.append(rg);
     box.hidden=false;
     market();
@@ -144,11 +150,11 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
   const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function market(){
     const card=$('mkCard'), host=$('mkSvg'); if(!card||!M.psf) return;
-    const cmp=!!reg2&&reg2!==reg, R=reg||'All', yearly=yr==='all', srcR=(t,r)=>(yearly?M.yearly[t]:M.psf[yr][t])[r], src=t=>srcR(t,R), data=src(ty), RB=cmp?reg2:null, dataB=cmp?srcR(ty,RB):null, nm=r=>r==='All'?'All regions':r+' Region', RCOL=['#946a22','#1f6fb2'];
+    const cmp=!!reg2&&reg2!==reg, R=reg||'All', yearly=yr==='all', srcR=(t,r)=>(yearly?M.yearly[t]:M.psf[yr][t])[r+TS()], src=t=>srcR(t,R), data=src(ty), RB=cmp?reg2:null, dataB=cmp?srcR(ty,RB):null, nm=r=>r==='All'?'All regions':(SCL[r]||r), RCOL=['#946a22','#1f6fb2'];
     const N=data.length, LAB=yearly?Array.from({length:N},(_,i)=>String(M.from+i)):MON, scope=yearly?M.from+' to '+CUR:yr;
     card.hidden=false; host.textContent=''; $('mkTip').hidden=true;
     const rn=cmp?nm(R)+' vs '+nm(RB):nm(R);
-    $('mkTitle').textContent='Price per sq ft, '+rn+', '+scope+TL[ty];
+    $('mkTitle').textContent='Price per sq ft, '+rn+TT()+', '+scope+TL[ty];
     $('mkSub').textContent='Bottom end (10th percentile), median and top end (90th percentile) of sold psf, '+(yearly?'year by year':'by month')+', with the number of sales underneath';
     const lines1=[['Top end (90th percentile)','#1f6fb2',2,'5 4',2],['Median','#946a22',3,null,1],['Bottom end (10th percentile)','#7d7a72',2,'5 4',0]].map(l=>({n:l[0],c:l[1],w:l[2],d:l[3],v:data.map(x=>x[3]>=MIN_N?x[l[4]]:null)}));
     const mkL=(dt,col,pre)=>[['top end (90th)',1.8,'5 4',2],['median',3,null,1],['bottom end (10th)',1.8,'5 4',0]].map(l=>({n:pre+l[0],c:col,w:l[1],d:l[2],v:dt.map(x=>x[3]>=MIN_N?x[l[3]]:null)}));
@@ -161,17 +167,18 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
     // traits found in more than 60% of the top tenth (and of the bottom tenth) of sales, per period, placed at the median psf of the sales that have them
     const TC=['#c0562b','#2f8f5b','#7b4fb0','#d29b1f','#1f8fa3','#a4442f','#5b6b2a','#b0407f','#3d6fd1','#8a5a2b','#2a8a7a','#c04a8a','#6a6f2a','#9a3fb0','#555'];
-    const FD=cmp?Array(N).fill(null):Array.from({length:N},(_,i)=>M.fac[ty][R][yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0')]||null);
+    const fsh=cmp?null:ld(FACS,'f',R+TS(),market), FD=!fsh?Array(N).fill(null):Array.from({length:N},(_,i)=>fsh[ty][yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0')]||null);
     const usedK=side=>[...new Set([].concat.apply([],FD.map(f=>f?f[side].map(x=>x[0]):[])))].sort((a,b)=>a-b);
-    const ks=usedK('t'); if(fx!=null&&!ks.includes(fx)) fx=null;
-    const pick=k=>{ if(fx===k){fx=null;market();return} if(COMBO){fx=k;market();return}
-      fetch('market-combos.json').then(r=>r.json()).then(c=>{COMBO=c;fx=k;market()}).catch(()=>{}) };
+    const ks=usedK('t'); if(fx!=null&&fsh&&!ks.includes(fx)) fx=null;
+    const pick=k=>{ if(fx===k){fx=null;market();return} if(CMBS[R+TS()]){fx=k;market();return}
+      fetch('mk/c-'+R+TS()+'.json').then(r=>r.json()).then(c=>{CMBS[R+TS()]=c;fx=k;market()}).catch(()=>{}) };
+    const COMBO=cmp?null:(CMBS[R+TS()]||null); if(fx!=null&&!COMBO&&!cmp) ld(CMBS,'c',R+TS(),market);
     const av=a=>a.reduce((x,y)=>x+y,0)/a.length, key=i=>yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0');
     const nF=COMBO?COMBO.n:0, pidx=(a,b)=>{const i=Math.min(a,b),k=Math.max(a,b);return nF+i*nF-i*(i+1)/2+(k-i-1)};
     const MED=lines1[1].v, ex=(m,i)=>MED[i]==null?null:m-MED[i], sg=d=>(d<0?'\u2212':'+')+'$'+num(Math.abs(Math.round(d)))+' psf', avx=a=>{a=a.filter(x=>x!=null);return a.length?av(a):0};
     let CE=null; // combo mode: per period, [{k, m, n, alone}]
     if(fx!=null&&COMBO){
-      CE=Array.from({length:N},(_,i)=>{const row=COMBO.d[ty][R][key(i)]; if(!row) return null; const o=[]; if(row[2*fx]) o.push({k:fx,m:row[2*fx],n:row[2*fx+1],alone:true});
+      CE=Array.from({length:N},(_,i)=>{const row=COMBO.d[ty][key(i)]; if(!row) return null; const o=[]; if(row[2*fx]) o.push({k:fx,m:row[2*fx],n:row[2*fx+1],alone:true});
         for(let x=0;x<nF;x++){ if(x===fx) continue; const ix=pidx(fx,x); if(row[2*ix]) o.push({k:x,m:row[2*ix],n:row[2*ix+1]}) } return o.length?o:null});
       const h=mk('span','','Holding '+M.facs[fx][1]+' constant: median psf above the market median, on its own and with:');h.style.fontWeight='600';lg.append(h);
       const kk=[...new Set([].concat.apply([],CE.map(e=>e?e.map(x=>x.k):[])))];
@@ -243,7 +250,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Click a trait in the key to hold it constant: the chart then shows the median psf of sales with that trait on its own (thick line) and combined with each other trait (one line each; the market lines fade into the background; combinations with fewer than '+MIN_N+' sales are left out). Without a click, coloured dots mark traits found in more than 60% of the sales at or above the 90th percentile in that period. Each dot sits at the median psf of all sales in that period that have the trait (so it can sit below the 90th percentile line), and a bigger dot means a bigger share of the top tenth. The key is ordered by median psf, highest first; the percentage and the median psf in it are averages across the periods shown. Traits that nearly every sale in the selection has are left out. Building age is the median age at sale of the sales at or above the 90th percentile (top end), between the 40th and 60th percentile (median) and at or below the 10th percentile (bottom end); projects not yet completed count as 0 years. Hover a period to see them. They go together with high prices and do not prove each one adds that much. Condos and apartments only.';
+    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf: 1 in 10 sales went for more than the top end, 1 in 10 for less than the bottom end. '+(yearly?CUR+' is the year to '+M.to+'. ':'')+'Periods with fewer than '+MIN_N+' sales are left blank. Click a trait in the key to hold it constant: the chart then shows the median psf of sales with that trait on its own (thick line) and combined with each other trait (one line each; the market lines fade into the background; combinations with fewer than '+MIN_N+' sales are left out). Without a click, coloured dots mark traits found in more than 60% of the sales at or above the 90th percentile in that period. Each dot sits at the median psf of all sales in that period that have the trait (so it can sit below the 90th percentile line), and a bigger dot means a bigger share of the top tenth. The key is ordered by median psf, highest first; the percentage and the median psf in it are averages across the periods shown. Traits that nearly every sale in the selection has are left out. Building age is the median age at sale of the sales at or above the 90th percentile (top end), between the 40th and 60th percentile (median) and at or below the 10th percentile (bottom end); projects not yet completed count as 0 years. Hover a period to see them. They go together with high prices and do not prove each one adds that much. CCR, RCR and OCR are URA market segments. The data places about 30% of sales in projects on the border of two segments, and those projects are put in the nearer segment by location, so segment figures are approximate. Districts are postal districts. Freehold includes 999-year leases. Condos and apartments only.';
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;
