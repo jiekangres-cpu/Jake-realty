@@ -111,12 +111,15 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
   }
   function render(){
     sYear.value=yr; sReg.value=reg||''; sReg2.value=reg2||''; sTy.value=ty; sTen.value=tn;
-    const sy=yr==='all'?CUR:yr;   // the numbers panel needs one year: the chosen one, else the current year
+    const ALL=yr==='all', sy=ALL?CUR:yr;   // the numbers panel: the chosen year, or every year added up
+    const addB=(a,b)=>{const m={};a.concat(b).forEach(r=>{m[r[0]]=m[r[0]]||[r[0],0,0];m[r[0]][1]+=r[1];m[r[0]][2]+=r[2]});return Object.values(m)};
+    const Yv=ALL?ys.reduce((a,y)=>{const v=M.years[y];return {new:a.new+v.new,resale:a.resale+v.resale,sub:a.sub+v.sub,region:addB(a.region,v.region),dist:addB(a.dist,v.dist)}},{new:0,resale:0,sub:0,region:[],dist:[]}):M.years[sy];
+    const nwS=Yv.new, opS=Yv.resale+Yv.sub, YL=ALL?ys[0]+' to '+CUR:sy, perS=ALL?'1 Jan '+ys[0]+' to '+M.to+' '+CUR:per(sy);
     body.textContent='';
-    const Yv=M.years[sy], total=cnt(nw(sy),op(sy));
-    body.append(mk('div','eyebrow','Transactions, '+(sy===CUR?sy+' so far':sy)+TL[ty]));
+    const total=cnt(nwS,opS);
+    body.append(mk('div','eyebrow','Transactions, '+(ALL?YL:sy===CUR?sy+' so far':sy)+TL[ty]));
     const top=mk('div','mtop'), big=mk('div','mbig');
-    big.append(mk('b','',num(total)),mk('span','','private condo and apartment sales, '+per(sy)));
+    big.append(mk('b','',num(total)),mk('span','','private condo and apartment sales, '+perS));
     top.append(big);body.append(top);
     // transactions by year, 2017 to now
     const sc=Math.max.apply(null,ys.map(y=>cnt(nw(y),op(y)))), bars=mk('div','mbars');
@@ -129,7 +132,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     });
     body.append(bars);
     body.append(mk('p','fine','Tap a year to focus on it, or the tan or blue part of a bar to show only open market (resale and sub sales) or only new sales. Earlier years are full calendar years, '+CUR+' runs to '+M.to+'.'));
-    body.append(mk('p','fine',(sy===CUR?sy+' so far: ':sy+': ')+'new sales '+num(nw(sy))+' · open market '+num(op(sy))+' ('+num(Yv.resale)+' resale, '+num(Yv.sub)+' sub sales). Executive condominiums and landed homes are not included. Source: URA.'));
+    body.append(mk('p','fine',(ALL?YL+': ':sy===CUR?sy+' so far: ':sy+': ')+'new sales '+num(nwS)+' · open market '+num(opS)+' ('+num(Yv.resale)+' resale, '+num(Yv.sub)+' sub sales). Executive condominiums and landed homes are not included. Source: URA.'));
     const rm=Math.max.apply(null,Yv.region.concat(Yv.dist).map(r=>cnt(r[1],r[2])))||1;
     const bars2=(list,box2)=>list.forEach(r=>{
       const row=mk('div','mrow pick'+(reg===r[0]||reg2===r[0]?' sel':'')),t=mk('div','mtrack');
@@ -139,7 +142,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       segs(t,r[1],r[2],rm);
       const lb=mk('span','my',r[0]);if(r[0][0]==='D'){const nm=(SCL[r[0]]||'').replace(/^D\d+\s*/,'');if(nm)lb.append(mk('small','dnm',' '+nm))}row.append(lb,t,mk('b','',num(cnt(r[1],r[2]))));row.title=(SCL[r[0]]||r[0])+': '+num(r[2])+' open market, '+num(r[1])+' new';box2.append(row);
     });
-    const rg=mk('div','mreg');rg.append(mk('h4','',sy+' by market segment'+TL[ty]),mk('p','fine','Tap a segment or district to see its price range in the chart and filter the project table. Tap a second one to compare the two; tap a selected one to drop it. Tenure does not change these volumes.'));
+    const rg=mk('div','mreg');rg.append(mk('h4','',YL+' by market segment'+TL[ty]),mk('p','fine','Tap a segment or district to see its price range in the chart and filter the project table. Tap a second one to compare the two; tap a selected one to drop it. Tenure does not change these volumes.'));
     bars2(Yv.region,rg);
     const segSel=[reg,reg2].filter(x=>x&&x[0]!=='D'),dOf={};D.rows.forEach(r=>{(dOf[r[C.region]]=dOf[r[C.region]]||{})[r[C.dist]]=1});
     const dl=Yv.dist.filter(r=>!segSel.length||segSel.some(g=>dOf[g]&&dOf[g][r[0]]||r[0]===reg||r[0]===reg2));
