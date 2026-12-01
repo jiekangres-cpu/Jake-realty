@@ -42,6 +42,7 @@ sch=dd['Dist_to_HighDemand_School_km']; mrt=dd['Walking Distance (m)']
 fr=dd['Region'].isin(['CCR','RCR','CCR / RCR']); frh=dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')
 # side 'h' = checked against the top tenth, 'l' = checked against the bottom tenth
 FAC=[('age10','Under 10 yrs old','h',(cy>=yy-10)|cy.isna()),
+ ('age5','Under 5 yrs old','h',(cy>=yy-5)|cy.isna()),
  ('floor11','11th floor or higher','h',fl>=11),
  ('mrt800','Within 800m of MRT','h',mrt<=800),
  ('ccr','CCR or RCR','h',fr),
