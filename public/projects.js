@@ -193,10 +193,10 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
         s2.append(i,document.createTextNode((o.k===fx?M.facs[fx][1]+' on its own':'+ '+M.facs[o.k][1])+' · '+sg(o.m)));s2.setAttribute('role','button');s2.tabIndex=0;s2.title=o.k===fx?'Click to clear':'Click to hold this one constant instead';s2.onclick=o.k===fx?()=>pick(fx):()=>{fx=null;pick(o.k)};s2.onkeydown=e=>{if(e.key==='Enter')s2.onclick()};lg.append(s2)});
       const c=mk('span','pjkey clr','Clear');c.setAttribute('role','button');c.tabIndex=0;c.onclick=()=>pick(fx);c.onkeydown=e=>{if(e.key==='Enter')pick(fx)};lg.append(c);
     } else if(ks.length){
-      const h=mk('span','','Top tenth: share having it · median psf of all sales with it, above the market median. Click one to see it combined with the others:');h.style.fontWeight='600';lg.append(h);
+      const h=mk('span','','Top tenth: share having it · median psf of all sales with it, above the market median:');h.style.fontWeight='600';lg.append(h);
       ks.map(k=>{const es=FD.map((f,i)=>{const x=f?f.t.find(x=>x[0]===k):null;return x?{p:x[1],d:ex(x[2],i)}:null}).filter(Boolean);return {k,p:Math.round(av(es.map(e=>e.p))),m:avx(es.map(e=>e.d))}}).sort((p,q)=>q.m-p.m).forEach(o=>{
         const s2=mk('span','pjkey'),i=mk('i','lg sq');i.style.background=TC[o.k];i.style.borderRadius='50%';s2.append(i,mk('b','',o.p+'%'),document.createTextNode(' '+M.facs[o.k][1]+' · '+sg(o.m)));
-        s2.setAttribute('role','button');s2.tabIndex=0;s2.onclick=()=>pick(o.k);s2.onkeydown=e=>{if(e.key==='Enter')pick(o.k)};lg.append(s2)});
+        s2.style.cursor='default';lg.append(s2)});
     }
     const AG=cmp?[]:FD.map(f=>f&&f.a?f.a:null);
     if(!CE&&AG.some(Boolean)){const ag=j=>{const v=AG.filter(Boolean).map(x=>x[j]);return Math.round(av(v)*10)/10}, yr1=v=>v+(v===1?' yr':' yrs');
@@ -256,7 +256,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf, and months with fewer than '+MIN_N+' sales are left blank. Dots mark traits found in more than 60% of sales at or above the 90th percentile, placed at the median psf of all sales with that trait. Click a trait to hold it constant and see it combined with each other trait. CCR, RCR and OCR are URA segments (border projects are put in the nearer one, so approximate), freehold includes 999-year leases, and building age counts unfinished projects as 0 years.';
+    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf, and months with fewer than '+MIN_N+' sales are left blank. Dots mark traits found in more than 60% of sales at or above the 90th percentile, placed at the median psf of all sales with that trait. CCR, RCR and OCR are URA segments (border projects are put in the nearer one, so approximate), freehold includes 999-year leases, and building age counts unfinished projects as 0 years.';
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;
