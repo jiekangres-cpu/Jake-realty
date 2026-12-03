@@ -20,17 +20,17 @@
       <p class="tl-desc">Sales volumes and the price range by year, region and district.</p>
       <a class="tl-sub" href="#pjMarket">Volumes and price chart</a>
     </div>
+    <div class="tl-item" data-sec="pjTable">
+      <a class="tl-dot" href="#pjTable" aria-label="All projects"></a>
+      <a class="tl-title" href="#pjTable">All projects</a>
+      <p class="tl-desc">Sortable table with region and tenure filters.</p>
+    </div>
     <div class="tl-item" data-sec="pjFindBox">
       <a class="tl-dot" href="#pjFindBox" aria-label="One project"></a>
       <a class="tl-title" href="#pjFindBox">One project</a>
       <p class="tl-desc">Asking vs sold price per sq ft for any condo.</p>
       <a class="tl-sub" href="#pjFindBox">Find a project</a>
       <a class="tl-sub" href="#pjChartCard">Project chart</a>
-    </div>
-    <div class="tl-item" data-sec="pjTable">
-      <a class="tl-dot" href="#pjTable" aria-label="All projects"></a>
-      <a class="tl-title" href="#pjTable">All projects</a>
-      <p class="tl-desc">Sortable table with region and tenure filters.</p>
     </div>
     <div class="tl-item" data-sec="pjEnd">
       <a class="tl-dot" href="index.html#qualify" aria-label="Check my options"></a>
@@ -64,6 +64,14 @@
   </div>
   </div>
   </div>
+  <div class="runs rv in" id="pjTable">
+    <h3>Project by project</h3>
+    <p class="fine" style="margin:0 0 10px">Tap a project to see its price chart below. Sorted by 2026 sales; tap a heading to re-sort.</p>
+    <div class="pjtools"><input type="search" id="pjSearch" placeholder="Search a project" aria-label="Search a project" autocomplete="off"><select id="pjRegion" aria-label="Region"><option value="">All regions</option></select><select id="pjType" aria-label="Property type"><option value="">All types</option><option value="strata">Condo or apartment</option><option value="ec">Executive condominium</option><option value="landed">Landed</option></select></div>
+    <div class="tblwrap"><table class="pjtbl"><thead><tr><th data-k="name">Project</th><th data-k="txns" class="n on" data-dir="▼">2026 sales</th><th data-k="soldPsf" class="n">Sold psf</th><th data-k="askPsf" class="n">Asking psf</th><th data-k="premium" class="n">Gap</th></tr></thead><tbody id="pjBody"></tbody></table></div>
+    <p class="pjmore"><button type="button" id="pjMore" class="btn ghost">Show more</button></p>
+    <p class="fine" id="pjCount"></p>
+  </div>
   <div class="pjfind rv in" id="pjFindBox"><label for="pjFind">Find a project</label><input type="search" id="pjFind" placeholder="Type a condo name, e.g. Treasure at Tampines" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pjFindList"><ul id="pjFindList" role="listbox" hidden></ul></div>
   <div class="chartcard pjchart rv in" id="pjChartCard">
     <div class="pjch"><div><h3 id="pjTitle">Project chart</h3><p class="fine" id="pjSub" style="margin:2px 0 0"></p></div></div>
@@ -75,14 +83,6 @@
     <div id="pjSvg" class="pjsvg"></div>
     <div id="pjTip" class="tip" hidden></div>
     <p class="fine" id="pjLatest" style="margin:6px 4px 4px"></p>
-  </div>
-  <div class="runs rv in" id="pjTable">
-    <h3>Project by project</h3>
-    <p class="fine" style="margin:0 0 10px">Tap a project to chart it above. Sorted by 2026 sales; tap a heading to re-sort.</p>
-    <div class="pjtools"><input type="search" id="pjSearch" placeholder="Search a project" aria-label="Search a project" autocomplete="off"><select id="pjRegion" aria-label="Region"><option value="">All regions</option></select><select id="pjType" aria-label="Property type"><option value="">All types</option><option value="strata">Condo or apartment</option><option value="ec">Executive condominium</option><option value="landed">Landed</option></select></div>
-    <div class="tblwrap"><table class="pjtbl"><thead><tr><th data-k="name">Project</th><th data-k="txns" class="n on" data-dir="▼">2026 sales</th><th data-k="soldPsf" class="n">Sold psf</th><th data-k="askPsf" class="n">Asking psf</th><th data-k="premium" class="n">Gap</th></tr></thead><tbody id="pjBody"></tbody></table></div>
-    <p class="pjmore"><button type="button" id="pjMore" class="btn ghost">Show more</button></p>
-    <p class="fine" id="pjCount"></p>
   </div>
   <p class="fine rv in" id="pjFine"></p><span id="pjEnd"></span>
   <p class="rv in" style="margin-top:20px"><a class="btn" href="index.html#qualify">Check my options</a></p>
@@ -116,7 +116,7 @@ function on(){if(!st.length)return;var p=scrollY+innerHeight*.45,gi=0;st.forEach
  items.forEach(function(it,i){it.classList.toggle('visited',i<gi);it.classList.toggle('current',i===gi)});
  var h=0;if(gi>=items.length-1)h=dotY[dotY.length-1]-dotY[0];else{var f=Math.min(1,Math.max(0,(p-st[gi])/(st[gi+1]-st[gi])));h=(dotY[gi]-dotY[0])+f*(dotY[gi+1]-dotY[gi])}
  fill.style.height=Math.max(0,h)+'px';
- var ids=['pjMarket','pjFindBox','pjChartCard','pjTable'],cur=ids[0];ids.forEach(function(id){if(top(id)<=p)cur=id});
+ var ids=['pjMarket','pjTable','pjFindBox','pjChartCard'],cur=ids[0];ids.forEach(function(id){if(top(id)<=p)cur=id});
  [].forEach.call(tl.querySelectorAll('.tl-sub'),function(a){a.classList.toggle('active',a.getAttribute('href')==='#'+cur)})}
 addEventListener('scroll',on,{passive:true});addEventListener('resize',function(){layout();on()});addEventListener('load',function(){layout();on()});
 layout();on();setTimeout(function(){layout();on()},800);setTimeout(function(){layout();on()},2500);
