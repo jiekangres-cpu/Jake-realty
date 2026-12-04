@@ -1,7 +1,7 @@
 """Market-wide stats for the top of projects.html. Writes public/market-stats.js (window.MSTATS).
 Private condo + apartment transactions (ECs and landed left out), year to date, by calendar year since 2017 (current year to the last sale date).
 Run weekly with the other project scripts, after the master parquet is refreshed."""
-import json, os, sys, numpy as np, pandas as pd
+import json, os, sys, numpy as np, pandas as pd, statsmodels.api as sm
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from segments import segments, dist_label, DISTRICT_NAMES
 ROOT="/Volumes/Crucial SSD/Claude AI/data/"
@@ -35,7 +35,7 @@ pm=dd.groupby('Planning Area')['Unit Price ($ PSF)'].agg(['median','size']); pm=
 sch=dd['Dist_to_HighDemand_School_km']; mrt=dd['Walking Distance (m)']
 fr=dd['seg'].isin(['CCR','RCR']); frh=dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')
 # side 'h' = checked against the top tenth, 'l' = checked against the bottom tenth
-FAC=[('age10','Under 10 yrs old','h',(cy>=yy-10)|cy.isna()),
+FAC=[('age510','5 to 10 yrs old','h',(cy<yy-5)&(cy>=yy-10)),
  ('age5','Under 5 yrs old','h',(cy>=yy-5)|cy.isna()),
  ('floor11','11th floor or higher','h',fl>=11),
  ('mrt800','Within 800m of MRT','h',mrt<=800),
@@ -45,7 +45,17 @@ FAC=[('age10','Under 10 yrs old','h',(cy>=yy-10)|cy.isna()),
  ('school','Within 1km of top school','h',sch<=1)]
 for k,l,sd,m in FAC: dd[k]=m.fillna(False).astype(int)
 dd['age']=(yy-cy).clip(lower=0).fillna(0)  # building age at sale in years; projects not yet completed count as 0
-# one pair of files per scope and tenure: mk/f-<key>.json (top-tenth traits) and mk/c-<key>.json (trait pairs, loaded on first click)
+# one file per scope and tenure: mk/f-<key>.json (top-tenth traits)
+# Trait rule (2026-12-05): a trait shows when the top tenth (at or above the 90th percentile) has it at least LIFT times as often as all sales
+# in that period, and its premium is positive and clear (t >= 2). Premium = one regression per year on log psf with all traits plus a
+# new-sale flag, so each trait is priced with the others held the same. Areas with under MIN_REG sales that year use the whole-market model
+# (same tenure and sale type). Entry per trait: [k, % of top tenth, median + premium $ (where the dot sits), % of all sales, premium %].
+LIFT=1.2; MIN_REG=300
+def reg(g):
+    Z=g[FK].astype(float).assign(newsale=g['n'].astype(float)); Z=Z.loc[:,Z.std()>0]
+    m=sm.OLS(np.log(g['px'].values),sm.add_constant(Z,has_constant='add')).fit(cov_type='HC1')
+    return {k:(float(np.exp(m.params[k])-1),float(m.tvalues[k])) for k in Z.columns}
+REG={}
 os.makedirs('public/mk',exist_ok=True)
 for f_ in os.listdir('public/mk'): os.remove('public/mk/'+f_)
 dd['yr']=dd['Sale Date'].dt.year; dd['mo']=dd['Sale Date'].dt.month; dd['ym']=dd['Sale Date'].dt.strftime('%Y-%m'); dd['px']=dd['Unit Price ($ PSF)']
@@ -60,42 +70,38 @@ FK=[f[0] for f in FAC]; nF=len(FK); tot=0
 for tk,suf in TENS:
     dt=dd if tk=='all' else dd[dd['ten']==tk]
     for r in SCOPES:
-        key=r+suf; fac={}; combos={}
+        key=r+suf; fac={}
         for ty,mk in TYM:
             gt=dt[mk(dt)]; g=sel(gt,r)
             mo=cells(g,['yr','mo'],12) if len(g) else {}; yo=cells(g,'yr',1) if len(g) else {}
             for y in range(2017,Y+1): psf[str(y)][ty][key]=[mo.get((y,m),[None,None,None,0]) for m in range(1,13)]
             yearly[ty][key]=[yo.get(y,[None,None,None,0]) for y in range(2017,Y+1)]
-            out_r={}; cm={}
+            out_r={}
             if len(g):
                 base={k:g.groupby('yr')[k].mean() for k in FK}
+                co={}
+                for y_,gy in g.groupby('yr'):
+                    if len(gy)>=MIN_REG: co[y_]=reg(gy)
+                    elif (tk,ty,y_) in REG: co[y_]=REG[(tk,ty,y_)]
+                    if r=='All' and y_ in co: REG[(tk,ty,y_)]=co[y_]
+                    if y_ in co and 'newsale' in co[y_]: out_r.setdefault(str(y_),{'t':[],'b':[]})['ns']=round(co[y_]['newsale'][0]*100,1)
                 for P in ('yr','ym'):
                     gb=g.groupby(P)['px']; q9=gb.transform(lambda s:s.quantile(.9)); q1=gb.transform(lambda s:s.quantile(.1)); q4=gb.transform(lambda s:s.quantile(.4)); q6=gb.transform(lambda s:s.quantile(.6)); nn=g.groupby(P).size()
                     for nm_,mk_ in ((0,g['px']<=q1),(1,(g['px']>=q4)&(g['px']<=q6)),(2,g['px']>=q9)):
                         am=g[mk_].groupby(P)['age'].median()
                         for per in am.index:
                             if nn[per]>=MIN_N: out_r.setdefault(str(per),{'t':[],'b':[]}).setdefault('a',[0,0,0])[nm_]=round(float(am[per]),1)
-                    gm=g[g['px']>=q9]; n=gm.groupby(P).size()
+                    gm=g[g['px']>=q9]; n=gm.groupby(P).size(); med=g.groupby(P)['px'].median()
                     for i,k in enumerate(FK):
-                        sub=gm[gm[k]==1]; c=sub.groupby(P).size(); md=g[g[k]==1].groupby(P)['px'].median()  # median psf of every sale with the trait, not only those in the top tenth
+                        c=gm[gm[k]==1].groupby(P).size(); sa=g.groupby(P)[k].mean()
                         for per in c.index:
-                            pct=c[per]/n[per]; yv=per if P=='yr' else int(per[:4])
-                            if n[per]>=MIN_N and pct>.6 and base[k].get(yv,0)<.97:
-                                out_r.setdefault(str(per),{'t':[],'b':[]})['t'].append([i,int(round(pct*100)),int(round(md[per]))])
-                    cl=[g[g[FK[i]]==1].groupby(P)['px'].agg(['median','size']) for i in range(nF)]
-                    for i in range(nF):
-                        for j in range(i+1,nF): cl.append(g[(g[FK[i]]==1)&(g[FK[j]]==1)].groupby(P)['px'].agg(['median','size']))
-                    for per in g[P].unique():
-                        row=[]
-                        for c in cl:
-                            if per in c.index and c.loc[per,'size']>=MIN_N: row+=[int(round(c.loc[per,'median'])),int(c.loc[per,'size'])]
-                            else: row+=[0,0]
-                        if any(row): cm[str(per)]=row
-            fac[ty]=out_r; combos[ty]=cm
-        for nm_,obj in (('f',fac),('c',{'n':nF,'d':combos})):
-            sdump=json.dumps(obj,separators=(',',':')); tot+=len(sdump); open(f'public/mk/{nm_}-{key}.json','w').write(sdump)
+                            pct=c[per]/n[per]; yv=per if P=='yr' else int(per[:4]); pr=co.get(yv,{}).get(k)
+                            if n[per]>=MIN_N and pr and base[k].get(yv,0)<.97 and sa[per]>0 and pct/sa[per]>=LIFT and pr[0]>0 and pr[1]>=2:
+                                out_r.setdefault(str(per),{'t':[],'b':[]})['t'].append([i,int(round(pct*100)),int(round(med[per]*(1+pr[0]))),int(round(sa[per]*100)),round(pr[0]*100,1)])
+            fac[ty]=out_r
+        sdump=json.dumps(fac,separators=(',',':')); tot+=len(sdump); open(f'public/mk/f-{key}.json','w').write(sdump)
     print(tk,'done',flush=True)
 labels=[['All','All regions']]+[[k,k] for k in SEGS]+[[x,x+' '+DISTRICT_NAMES[int(x[1:])]] for x in DISTS]
-out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l,sd] for k,l,sd,m in FAC],'scopes':labels}
+out={'year':Y,'to':last.strftime('%-d %b'),'years':{str(k):v for k,v in years.items()},'psf':psf,'yearly':yearly,'from':2017,'facs':[[k,l,sd] for k,l,sd,m in FAC],'scopes':labels,'v':pd.Timestamp.now().strftime('%Y%m%d%H%M')}   # v: cache-bust for the mk/ shards
 open("public/market-stats.js","w").write("window.MSTATS="+json.dumps(out,separators=(',',':'))+";\n")
 print(sorted(years), yearly['all']['All'][-2:], 'shards bytes',tot)

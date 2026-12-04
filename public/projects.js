@@ -80,7 +80,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
 (function(){
   const M=window.MSTATS, box=$('pjStats'); if(!M||!box) return;
   const MIN_N=8, ys=Object.keys(M.years).sort(), CUR=String(M.year), SCL=Object.fromEntries(M.scopes), TS=()=>tn==='f'?'_f':tn==='l'?'_l':'', TT=()=>tn==='f'?', freehold':tn==='l'?', leasehold':'', FACS={}, CMBS={};
-  const ld=(store,pre,key,cb)=>{ if(store[key]) return store[key]; if(!store['_'+key]){ store['_'+key]=1; fetch('mk/'+pre+'-'+key+'.json').then(r=>r.json()).then(j=>{store[key]=j;cb()}).catch(()=>{}) } return null };
+  const ld=(store,pre,key,cb)=>{ if(store[key]) return store[key]; if(!store['_'+key]){ store['_'+key]=1; fetch('mk/'+pre+'-'+key+'.json'+(M.v?'?v='+M.v:'')).then(r=>r.json()).then(j=>{store[key]=j;cb()}).catch(()=>{}) } return null };
   const SCOPEOPTS=['Market segment'].concat(M.scopes.filter(x=>x[0][0]!=='D'&&x[0]!=='All'),['District'],M.scopes.filter(x=>x[0][0]==='D'));
   let fx=null; // fx: a trait held constant; trait pairs load on first click
   let yr='all', ty='all'; // yr: 'all' or a year string; ty: all | open | new; region state is the shared `reg`
@@ -171,7 +171,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     if(!cmp)[['Open market sales','#e2cf9c','open'],['New sales','#4a6a9c','new']].forEach(p=>{if(ty!=='all'&&ty!==p[2])return;const s=mk('span'),i=mk('i','lg sq');i.style.background=p[1];s.append(i,document.createTextNode(p[0]));lg.append(s)});
     const vals=[].concat.apply([],lines.map(l=>l.v)).filter(v=>v!=null);
     if(!vals.length){host.append(mk('p','fine','Not enough sales for this filter.'));$('mkNote').textContent='';return}
-    // traits found in more than 60% of the top tenth (and of the bottom tenth) of sales, per period, placed at the median psf of the sales that have them
+    // traits the top tenth has at least 1.2x as often as all sales, per period, placed at median + premium (others held the same); see build/market_stats.py
     const TC=['#c0562b','#2f8f5b','#7b4fb0','#d29b1f','#1f8fa3','#a4442f','#5b6b2a','#b0407f','#3d6fd1','#8a5a2b','#2a8a7a','#c04a8a','#6a6f2a','#9a3fb0','#555'];
     const fsh=cmp?null:ld(FACS,'f',R+TS(),market), FD=!fsh?Array(N).fill(null):Array.from({length:N},(_,i)=>fsh[ty][yearly?LAB[i]:yr+'-'+String(i+1).padStart(2,'0')]||null);
     const usedK=side=>[...new Set([].concat.apply([],FD.map(f=>f?f[side].map(x=>x[0]):[])))].sort((a,b)=>a-b);
@@ -248,7 +248,8 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
       tip.textContent='';tip.append(mk('b','',hd+(hm?' \u00b7 Median $'+num(MED[i])+' psf'+(yearly&&i>0&&MED[i-1]!=null?' ('+((MED[i]/MED[i-1]-1)*100>=0?'+':'\u2212')+Math.abs((MED[i]/MED[i-1]-1)*100).toFixed(1)+'%)':''):'')));
       lines.forEach(l=>{if(hm&&l.n==='Median')return;const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
       if(CE){ if(CE[i]){tip.append(mk('div','pjtl muted','Holding '+M.facs[fx][1]+' constant (median psf above market median):'));CE[i].slice().sort((p,q)=>q.m-p.m).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x.k];dot.style.borderRadius='50%';d.append(dot,document.createTextNode((x.alone?'On its own':'+ '+M.facs[x.k][1])+' '+(MED[i]==null?'$'+num(x.m):sg(x.m-MED[i]))+' ('+num(x.n)+' sales)'));tip.append(d)})} }
-      else if(FD[i]&&FD[i].t.length){const gq=mk('div','fqgrid');FD[i].t.slice().sort((a,b)=>b[2]-a[2]).slice(0,4).forEach(x=>{const bx=mk('div','fq');bx.style.borderTopColor=TC[x[0]];bx.append(mk('b','',x[1]+'%'),mk('span','',M.facs[x[0]][1]),mk('em','',MED[i]==null?'$'+num(x[2])+' psf':sg(x[2]-MED[i])));gq.append(bx)});tip.append(gq)}
+      else if(FD[i]&&FD[i].t.length){tip.append(mk('div','pjtl muted','What lifts price psf, each with the others held the same:'));const gq=mk('div','fqgrid');FD[i].t.slice().sort((a,b)=>b[2]-a[2]).slice(0,4).forEach(x=>{const bx=mk('div','fq');bx.style.borderTopColor=TC[x[0]];bx.append(mk('b','',MED[i]==null?'+'+x[4]+'%':sg(x[2]-MED[i])),mk('span','',M.facs[x[0]][1]),mk('em','','+'+Math.round(x[4])+'% \u00b7 '+x[1]+'% of top end vs '+x[3]+'% of all'));gq.append(bx)});tip.append(gq)}
+      if(!CE&&FD[i]&&FD[i].ns!=null&&ty!=='open') tip.append(mk('div','pjtl muted','New launches: a further +'+Math.round(FD[i].ns)+'%'+(MED[i]!=null?' (about '+sg(MED[i]*FD[i].ns/100)+')':'')+' on top'));
       if(AG[i]&&!CE) tip.append(mk('div','pjtl muted','Median building age: top end '+AG[i][2]+' yrs, median '+AG[i][1]+' yrs, bottom end '+AG[i][0]+' yrs'));
       vsets.forEach(s=>tip.append(mk('div','pjtl muted',(cmp?nm(s.r)+' sales: ':'Sales: ')+num(s.vo[i]+s.vn[i])+(ty==='all'?' ('+num(s.vo[i])+' open market, '+num(s.vn[i])+' new)':''))));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
@@ -256,7 +257,7 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     };
     ov.addEventListener('pointermove',show);ov.addEventListener('pointerdown',show);
     ov.addEventListener('pointerleave',()=>{tip.hidden=true;guide.setAttribute('opacity',0)});
-    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf, and months with fewer than '+MIN_N+' sales are left blank. Dots mark traits found in more than 60% of sales at or above the 90th percentile, placed at the median psf of all sales with that trait. CCR, RCR and OCR are URA segments (border projects are put in the nearer one, so approximate), freehold includes 999-year leases, and building age counts unfinished projects as 0 years.';
+    $('mkNote').textContent='Top end and bottom end are the 90th and 10th percentile of sold psf, and months with fewer than '+MIN_N+' sales are left blank. Dots mark traits that sales at or above the 90th percentile have at least 1.2 times as often as all sales do. Each dot sits at the median plus the premium for that trait, worked out from one regression a year with the other traits and new launches held the same (districts with fewer than 300 sales that year use the whole-market figures). CCR, RCR and OCR are URA segments (border projects are put in the nearer one, so approximate), freehold includes 999-year leases, and building age counts unfinished projects as 0 years.';
   }
   addEventListener('resize',()=>{if(!$('mkCard').hidden)market()});
   window.pjSyncRegion=render;
