@@ -296,21 +296,21 @@ $('pjNew').onchange=e=>{inclNew=e.target.checked;if(proj)renderChart()};
 function renderChart(){
   const S=proj.series[bed], dS=(seg.district[proj.district]||{})[bed], rS=(seg.region[proj.region]||{})[bed];
   const AK=((window.PJASK&&PJASK.p[proj.slug])||{})[bed], NS=NP+(AK?1:0);   // asking candle: [listings, low, 25th, median, 75th, high]
-  const k=inclNew?0:1, P=S[k], DD=dS?dS[k]:[], RR=rS?rS[k]:[], VN=S[2], VR=S[3];
+  const k=inclNew?0:1, P=S[0], DD=dS?dS[k]:[], RR=rS?rS[k]:[], VN=S[2], VR=S[3];   // project line and bars always include new sales; the toggle only changes district and region
   const cl={ec:' (ECs)',landed:' (landed)'}[proj.cat]||'', dLab='District '+Number(proj.district)+cl, rLab=proj.region+' Region'+cl;
   $('pjTitle').textContent=proj.name;
   const r=proj.row;
-  $('pjSub').textContent=[dLab,rLab,r&&r[C.units]&&r[C.cat]!=='landed'?num(r[C.units])+' units':'',r&&r[C.age]!=null?r[C.age]+' yrs old':'',bed?BEDS[bed][1]+' units':'All unit sizes',inclNew?'New and open market':'Open market only'].filter(Boolean).join(' · ');
+  $('pjSub').textContent=[dLab,rLab,r&&r[C.units]&&r[C.cat]!=='landed'?num(r[C.units])+' units':'',r&&r[C.age]!=null?r[C.age]+' yrs old':'',bed?BEDS[bed][1]+' units':'All unit sizes',inclNew?'District and region: new and open market':'District and region: open market only'].filter(Boolean).join(' · ');
   const lg=$('pjLegend'); lg.textContent='';
   const sw=(c,t,kind)=>{const s=mk('span');const i=mk('i','lg '+kind);i.style.background=kind==='sq'?c:'';i.style.borderColor=c;if(kind==='line')i.style.background=c;s.append(i,document.createTextNode(t));lg.append(s)};
-  sw(CL.proj,'This project','line');sw(CL.dist,dLab,'line');sw(CL.reg,rLab,'line');sw(CL.res,'Project open market sales','sq');if(inclNew)sw(CL.nw,'Project new sales','sq');if(AK)sw(CL.ask,'Asking now (listings, low to high)','sq');
+  sw(CL.proj,'This project','line');sw(CL.dist,dLab,'line');sw(CL.reg,rLab,'line');sw(CL.res,'Project open market sales','sq');sw(CL.nw,'Project new sales','sq');if(AK)sw(CL.ask,'Asking now (listings, low to high)','sq');
   const host=$('pjSvg'); host.textContent='';
   const have=P.some(v=>v!=null);
   const vals=[].concat(P,DD,RR,AK?[AK[1],AK[5]]:[]).filter(v=>v!=null);
   if(!vals.length||(!have&&!VR.some(x=>x)&&!VN.some(x=>x))){host.append(mk('p','fine','No sales for this filter.'));$('pjLatest').textContent='';return}
   const W=Math.max(300,host.clientWidth||340), H=W<520?300:360, ml=46, mr=34, mt=10, mb=26, pw=W-ml-mr, ph=H-mt-mb;
   let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); const pad=(hi-lo)*.1||100, rawStep=(hi-lo+2*pad)/4, step=[50,100,200,250,500,1000].find(x=>x>=rawStep)||1000; lo=Math.max(0,Math.floor((lo-pad)/step)*step); hi=Math.ceil((hi+pad)/step)*step;
-  const barH=ph*.32, vmax=Math.max(1,Math.max.apply(null,VR.map((x,i)=>x+(inclNew?VN[i]:0))));
+  const barH=ph*.32, vmax=Math.max(1,Math.max.apply(null,VR.map((x,i)=>x+VN[i])));
   const X=i=>ml+(i+.5)*pw/NS, Y=v=>mt+ph-(v-lo)/(hi-lo)*ph, bw=pw/NS*.62;
   const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img','aria-label':'Price per sq ft for '+proj.name+' against its district and region, with new and open market sales volume (this project only)'},host);
   svg.style.display='block';
@@ -319,7 +319,7 @@ function renderChart(){
   const lab=sv('text',{x:W-mr+5,y:mt+ph-barH-8,'font-size':10,fill:'#4a4843'},svg);lab.textContent='sales';
   // bars
   for(let i=0;i<NP;i++){
-    const r=VR[i]||0, n=inclNew?(VN[i]||0):0, x=X(i)-bw/2, base=mt+ph;
+    const r=VR[i]||0, n=VN[i]||0, x=X(i)-bw/2, base=mt+ph;
     const hr=barH*r/vmax, hn=barH*n/vmax;
     if(r) sv('rect',{x,y:base-hr,width:bw,height:hr,fill:CL.res,opacity:.9,rx:1.5},svg);
     if(n) sv('rect',{x,y:base-hr-hn,width:bw,height:hn,fill:CL.nw,opacity:.85,rx:1.5},svg);
@@ -353,7 +353,7 @@ function renderChart(){
     } else {
     tip.append(mk('b','',lastLab(i)));
     [['This project',P[i],CL.proj],[dLab,DD[i],CL.dist],[rLab,RR[i],CL.reg]].forEach(a=>{const d=mk('div','pjtl');const dot=mk('i');dot.style.background=a[2];d.append(dot,document.createTextNode(a[0]+': '+f(a[1])));tip.append(d)});
-    tip.append(mk('div','pjtl muted','Open market sales: '+VR[i]+(inclNew?' · New sales: '+VN[i]:'')));
+    tip.append(mk('div','pjtl muted','Open market sales: '+VR[i]+' · New sales: '+VN[i]));
     }
     tip.hidden=false; const cb=$('pjChartCard').getBoundingClientRect(), x=(X(i)*b.width/W)+(b.left-cb.left), tw=tip.offsetWidth;
     tip.style.left=Math.max(4,Math.min(cb.width-tw-4,x-tw/2))+'px'; tip.style.top=(b.top-cb.top+6)+'px';

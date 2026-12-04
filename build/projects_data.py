@@ -2,10 +2,10 @@
 Usage: python3 build/projects_data.py   (edit WEEK/ASOF for a new week)"""
 import json, re, pandas as pd, numpy as np
 ROOT="/Volumes/Crucial SSD/Claude AI/data/"
-WEEK="PropertyGuru Weekly Listings/Week 2026-11-16/"
-ASOF="16 Nov 2026"
+WEEK="PropertyGuru Weekly Listings/Week 2026-12-03/"
+ASOF="3 Dec 2026"
 MIN_TXN=5
-f=ROOT+WEEK+"asking_vs_2026_transaction_psf_2026-11-16.xlsx"
+f=ROOT+WEEK+"asking_vs_2026_transaction_psf_2026-12-03.xlsx"
 bp=pd.read_excel(f,sheet_name="By project"); bb=pd.read_excel(f,sheet_name="By bedroom")
 ft=pd.read_excel(ROOT+"Fact_Table__Projects_with_MRT_distance_with_PSchool.xlsx")
 ft['k']=ft['Project Name'].str.upper().str.strip(); bp['k']=bp['Project'].str.upper().str.strip()

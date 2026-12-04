@@ -77,7 +77,7 @@
     <div class="pjch"><div><h3 id="pjTitle">Project chart</h3><p class="fine" id="pjSub" style="margin:2px 0 0"></p></div></div>
     <div class="pjfilters">
       <div class="pjbeds" id="pjBeds" role="group" aria-label="Bedrooms"></div>
-      <label class="switch"><input type="checkbox" id="pjNew" checked><span class="track"><i></i></span><span class="swtxt"><b>Include new sales</b><em>Off shows open market only (resale and sub sales)</em></span></label>
+      <label class="switch"><input type="checkbox" id="pjNew" checked><span class="track"><i></i></span><span class="swtxt"><b>Include new sales in district and region</b><em>Off compares this project with open market sales only (resale and sub sales). The project line and bars always include new sales.</em></span></label>
     </div>
     <div class="legend pjlegend" id="pjLegend"></div>
     <div id="pjSvg" class="pjsvg"></div>
@@ -94,11 +94,11 @@
   <div>© <span id="yr"></span> Jake Yeo. Figures are illustrative and not an offer or financial advice.</div>
 </div></footer>
 <script src="market-stats.js?v=20261178"></script>
-<script src="projects-data.js?v=20261178"></script>
-<script src="projects-rows.js?v=20261178"></script>
+<script src="projects-data.js?v=20261205"></script>
+<script src="projects-rows.js?v=20261205"></script>
 <script src="chart.js"></script>
-<script src="pj-ask.js?v=20261204"></script>
-<script src="projects.js?v=20261204b"></script>
+<script src="pj-ask.js?v=20261205b"></script>
+<script src="projects.js?v=20261205b"></script>
 <script>
 const S=window.SITE;
 document.querySelectorAll('[data-agency]').forEach(e=>e.textContent=S.agency);

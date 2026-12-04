@@ -15,7 +15,7 @@ U['nk']=U.Project.map(nk); U['b']=pd.to_numeric(U.Bedrooms,errors='coerce').clip
 js=open("public/projects-data.js").read(); P=json.loads(js[len("window.PROJECTS="):].rstrip().rstrip(';'))
 rows=json.loads(open("public/projects-rows.js").read()[len("window.PROJECTS.rows="):].rstrip().rstrip(';'))
 ci={k:i for i,k in enumerate(P['cols'])}
-slug={nk(r[ci['name']]):r[ci['slug']] for r in rows if r[ci['slug']] and r[ci['listings']]}
+slug={nk(r[ci['name']]):r[ci['slug']] for r in rows if r[ci['slug']]}   # every project with a chart (the 5-sale rule only applies to the gap figure)
 def st(v): q=np.percentile(v,[0,25,50,75,100]); return [int(len(v))]+[int(round(x)) for x in q]
 out={}
 for k,g in U.groupby('nk'):
