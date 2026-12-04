@@ -193,7 +193,6 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
         s2.append(i,document.createTextNode((o.k===fx?M.facs[fx][1]+' on its own':'+ '+M.facs[o.k][1])+' · '+sg(o.m)));s2.setAttribute('role','button');s2.tabIndex=0;s2.title=o.k===fx?'Click to clear':'Click to hold this one constant instead';s2.onclick=o.k===fx?()=>pick(fx):()=>{fx=null;pick(o.k)};s2.onkeydown=e=>{if(e.key==='Enter')s2.onclick()};lg.append(s2)});
       const c=mk('span','pjkey clr','Clear');c.setAttribute('role','button');c.tabIndex=0;c.onclick=()=>pick(fx);c.onkeydown=e=>{if(e.key==='Enter')pick(fx)};lg.append(c);
     } else if(ks.length){
-      const h=mk('span','','Top tenth: share having it · median psf of all sales with it, above the market median:');h.style.fontWeight='600';lg.append(h);
       ks.map(k=>{const es=FD.map((f,i)=>{const x=f?f.t.find(x=>x[0]===k):null;return x?{p:x[1],d:ex(x[2],i)}:null}).filter(Boolean);return {k,p:Math.round(av(es.map(e=>e.p))),m:avx(es.map(e=>e.d))}}).sort((p,q)=>q.m-p.m).forEach(o=>{
         const s2=mk('span','pjkey'),i=mk('i','lg sq');i.style.background=TC[o.k];i.style.borderRadius='50%';s2.append(i,mk('b','',o.p+'%'),document.createTextNode(' '+M.facs[o.k][1]+' · '+sg(o.m)));
         s2.style.cursor='default';lg.append(s2)});
@@ -245,10 +244,11 @@ const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.set
     const show=ev=>{
       const b=svg.getBoundingClientRect(), px=(ev.clientX-b.left)*(W/b.width), i=Math.min(N-1,Math.max(0,Math.floor((px-ml)/(pw/N))));
       guide.setAttribute('x1',X(i));guide.setAttribute('x2',X(i));guide.setAttribute('opacity',1);
-      tip.textContent='';tip.append(mk('b','',yearly?(LAB[i]===CUR?LAB[i]+' (to '+M.to+')':LAB[i]):MON[i]+' '+yr));
-      lines.forEach(l=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
+      const hd=yearly?(LAB[i]===CUR?LAB[i]+' (to '+M.to+')':LAB[i]):MON[i]+' '+yr, hm=!cmp&&MED[i]!=null;
+      tip.textContent='';tip.append(mk('b','',hd+(hm?' \u00b7 Median $'+num(MED[i])+' psf'+(yearly&&i>0&&MED[i-1]!=null?' ('+((MED[i]/MED[i-1]-1)*100>=0?'+':'\u2212')+Math.abs((MED[i]/MED[i-1]-1)*100).toFixed(1)+'%)':''):'')));
+      lines.forEach(l=>{if(hm&&l.n==='Median')return;const d=mk('div','pjtl'),dot=mk('i');dot.style.background=l.c;d.append(dot,document.createTextNode(l.n+': '+(l.v[i]==null?'too few sales':'$'+num(l.v[i])+' psf')));tip.append(d)});
       if(CE){ if(CE[i]){tip.append(mk('div','pjtl muted','Holding '+M.facs[fx][1]+' constant (median psf above market median):'));CE[i].slice().sort((p,q)=>q.m-p.m).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x.k];dot.style.borderRadius='50%';d.append(dot,document.createTextNode((x.alone?'On its own':'+ '+M.facs[x.k][1])+' '+(MED[i]==null?'$'+num(x.m):sg(x.m-MED[i]))+' ('+num(x.n)+' sales)'));tip.append(d)})} }
-      else if(FD[i]&&FD[i].t.length){tip.append(mk('div','pjtl muted','Top tenth, share having it (median psf of all sales with it, above the market median):'));FD[i].t.slice().sort((a,b)=>b[2]-a[2]).forEach(x=>{const d=mk('div','pjtl'),dot=mk('i');dot.style.background=TC[x[0]];dot.style.borderRadius='50%';d.append(dot,document.createTextNode(x[1]+'% '+M.facs[x[0]][1]+' ('+(MED[i]==null?'$'+num(x[2]):sg(x[2]-MED[i]))+')'));tip.append(d)})}
+      else if(FD[i]&&FD[i].t.length){const gq=mk('div','fqgrid');FD[i].t.slice().sort((a,b)=>b[2]-a[2]).slice(0,4).forEach(x=>{const bx=mk('div','fq');bx.style.borderTopColor=TC[x[0]];bx.append(mk('b','',x[1]+'%'),mk('span','',M.facs[x[0]][1]),mk('em','',MED[i]==null?'$'+num(x[2])+' psf':sg(x[2]-MED[i])));gq.append(bx)});tip.append(gq)}
       if(AG[i]&&!CE) tip.append(mk('div','pjtl muted','Median building age: top end '+AG[i][2]+' yrs, median '+AG[i][1]+' yrs, bottom end '+AG[i][0]+' yrs'));
       vsets.forEach(s=>tip.append(mk('div','pjtl muted',(cmp?nm(s.r)+' sales: ':'Sales: ')+num(s.vo[i]+s.vn[i])+(ty==='all'?' ('+num(s.vo[i])+' open market, '+num(s.vn[i])+' new)':''))));
       tip.hidden=false;const cb=card.getBoundingClientRect(),x=(X(i)*b.width/W)+(b.left-cb.left),tw=tip.offsetWidth;
