@@ -39,7 +39,8 @@ FAC=[('age310','3 to 10 yrs old','h',(cy<yy-3)&(cy>=yy-10)),
  ('age3','Under 3 yrs old','h',(cy>=yy-3)|cy.isna()),
  ('floor11','11th floor or higher','h',fl>=11),
  ('mrt500','Within 500m of MRT','h',mrt<=500),
- ('ccr','CCR or RCR','h',fr),
+ ('ccr','CCR','h',dd['seg']=='CCR'),
+ ('rcr','RCR','h',dd['seg']=='RCR'),   # vs OCR; RCR skips the top-end test so it always sits beside CCR (Jake, 2026-12-05)
  ('free','Freehold or 999 yrs','h',frh),
  ('small','800 sq ft or less','h',dd['Area (SQFT)']<=800),
  ('school','Within 1km of top school','h',sch<=1)]
@@ -96,7 +97,7 @@ for tk,suf in TENS:
                         c=gm[gm[k]==1].groupby(P).size(); sa=g.groupby(P)[k].mean()
                         for per in c.index:
                             pct=c[per]/n[per]; yv=per if P=='yr' else int(per[:4]); pr=co.get(yv,{}).get(k)
-                            if n[per]>=MIN_N and pr and base[k].get(yv,0)<.97 and sa[per]>0 and pct/sa[per]>=LIFT and pr[0]>0 and pr[1]>=2:
+                            if n[per]>=MIN_N and pr and base[k].get(yv,0)<.97 and sa[per]>0 and (pct/sa[per]>=LIFT or k=='rcr') and pr[0]>0 and pr[1]>=2:
                                 out_r.setdefault(str(per),{'t':[],'b':[]})['t'].append([i,int(round(pct*100)),int(round(med[per]*(1+pr[0]))),int(round(sa[per]*100)),round(pr[0]*100,1)])
             fac[ty]=out_r
         sdump=json.dumps(fac,separators=(',',':')); tot+=len(sdump); open(f'public/mk/f-{key}.json','w').write(sdump)
