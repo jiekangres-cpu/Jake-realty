@@ -35,10 +35,10 @@ pm=dd.groupby('Planning Area')['Unit Price ($ PSF)'].agg(['median','size']); pm=
 sch=dd['Dist_to_HighDemand_School_km']; mrt=dd['Walking Distance (m)']
 fr=dd['seg'].isin(['CCR','RCR']); frh=dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')
 # side 'h' = checked against the top tenth, 'l' = checked against the bottom tenth
-FAC=[('age510','5 to 10 yrs old','h',(cy<yy-5)&(cy>=yy-10)),
- ('age5','Under 5 yrs old','h',(cy>=yy-5)|cy.isna()),
+FAC=[('age310','3 to 10 yrs old','h',(cy<yy-3)&(cy>=yy-10)),
+ ('age3','Under 3 yrs old','h',(cy>=yy-3)|cy.isna()),
  ('floor11','11th floor or higher','h',fl>=11),
- ('mrt800','Within 800m of MRT','h',mrt<=800),
+ ('mrt500','Within 500m of MRT','h',mrt<=500),
  ('ccr','CCR or RCR','h',fr),
  ('free','Freehold or 999 yrs','h',frh),
  ('small','800 sq ft or less','h',dd['Area (SQFT)']<=800),
