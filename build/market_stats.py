@@ -26,13 +26,22 @@ dd=d[d['Unit Price ($ PSF)'].notna()&(d['Unit Price ($ PSF)']>0)].copy()
 def sel(g,r): return g if r=='All' else (g[g['seg']==r] if r in SEGS else g[g['dist']==r])
 TYM=(('all',lambda g:g.index==g.index),('open',lambda g:~g['n']),('new',lambda g:g['n']))
 # what the top tenth (sales at or above that year's 90th percentile in the chosen scope) have in common
-fk=pd.read_excel(ROOT+"Fact_Table__Projects_with_MRT_distance_with_PSchool.xlsx",usecols=['Project Name','Walking Distance (m)','Dist_to_HighDemand_School_km']).drop_duplicates('Project Name')
-dd=dd.merge(fk,on='Project Name',how='left').reset_index(drop=True)
+fk=pd.read_excel(ROOT+"Fact_Table__Projects_with_MRT_distance_with_PSchool.xlsx",usecols=['Project Name','Walking Distance (m)','Latitude','Longitude']).drop_duplicates('Project Name')
+# popular school within 1km (Jake, 2026-12-06): school oversubscribed in P1 Phase 2A or 2B in the exercise the year before the sale
+# (what the buyer could see). Straight-line distance from the project's fact-table point. Data: data/_scripts/p1_brand_schools.py
+P1=pd.read_csv(ROOT+"_cache/p1_popular_schools.csv"); P1=P1[P1['popular']]; fg=fk.dropna(subset=['Latitude']); sch_rows=[]
+for y_,s_ in P1.groupby('year'):
+    la,lo,sla,slo=[np.radians(a) for a in (fg['Latitude'].values[:,None],fg['Longitude'].values[:,None],s_['lat'].values[None],s_['lon'].values[None])]
+    dkm=2*6371*np.arcsin(np.sqrt(np.sin((sla-la)/2)**2+np.cos(la)*np.cos(sla)*np.sin((slo-lo)/2)**2))
+    sch_rows.append(pd.DataFrame({'Project Name':fg['Project Name'].values,'p1y':y_,'pop1km':(dkm<=1).any(1)}))
+dd=dd.merge(fk[['Project Name','Walking Distance (m)']],on='Project Name',how='left').reset_index(drop=True)
+dd['p1y']=dd['Sale Date'].dt.year-1
+dd=dd.merge(pd.concat(sch_rows),on=['Project Name','p1y'],how='left').reset_index(drop=True)
 fl=dd['Address'].str.extract(r'#(\d+)-')[0].astype(float)
 cy=pd.to_numeric(dd['Completion Date'],errors='coerce'); yy=dd['Sale Date'].dt.year
 stt=pd.to_numeric(dd['Tenure'].str.extract(r'from \d+/\d+/(\d{4})')[0],errors='coerce'); trm=pd.to_numeric(dd['Tenure'].str.extract(r'(\d+) yrs')[0],errors='coerce'); rem=trm-(yy-stt)
 pm=dd.groupby('Planning Area')['Unit Price ($ PSF)'].agg(['median','size']); pm=pm[pm['size']>=200]; LOWPA=list(pm[pm['median']<=pm['median'].quantile(.3)].index); print('low-priced areas:',sorted(LOWPA))
-sch=dd['Dist_to_HighDemand_School_km']; mrt=dd['Walking Distance (m)']
+sch=dd['pop1km'].fillna(False).astype(bool); mrt=dd['Walking Distance (m)']
 fr=dd['seg'].isin(['CCR','RCR']); frh=dd['Tenure'].str.startswith('Freehold')|dd['Tenure'].str.contains('999|9999|956')
 # side 'h' = checked against the top tenth, 'l' = checked against the bottom tenth
 FAC=[('age310','3 to 10 yrs old','h',(cy<yy-3)&(cy>=yy-10)),
@@ -43,7 +52,7 @@ FAC=[('age310','3 to 10 yrs old','h',(cy<yy-3)&(cy>=yy-10)),
  ('rcr','RCR','h',dd['seg']=='RCR'),   # vs OCR; RCR skips the top-end test so it always sits beside CCR (Jake, 2026-12-05)
  ('free','Freehold or 999 yrs','h',frh),
  ('small','800 sq ft or less','h',dd['Area (SQFT)']<=800),
- ('school','Within 1km of top school','h',sch<=1)]
+ ('school','Within 1km of popular school','h',sch)]
 for k,l,sd,m in FAC: dd[k]=m.fillna(False).astype(int)
 dd['age']=(yy-cy).clip(lower=0).fillna(0)  # building age at sale in years; projects not yet completed count as 0
 # one file per scope and tenure: mk/f-<key>.json (top-tenth traits)
@@ -97,7 +106,7 @@ for tk,suf in TENS:
                         c=gm[gm[k]==1].groupby(P).size(); sa=g.groupby(P)[k].mean()
                         for per in c.index:
                             pct=c[per]/n[per]; yv=per if P=='yr' else int(per[:4]); pr=co.get(yv,{}).get(k)
-                            if n[per]>=MIN_N and pr and base[k].get(yv,0)<.97 and sa[per]>0 and (pct/sa[per]>=LIFT or k=='rcr') and pr[0]>0 and pr[1]>=2:
+                            if n[per]>=MIN_N and pr and base[k].get(yv,0)<.97 and sa[per]>0 and (pct/sa[per]>=LIFT or k=='rcr') and pr[0]>0 and pr[1]>=2 and np.isfinite(pr[0]) and pr[0]<3:   # guard: a collinear trait in a small scope can blow up
                                 out_r.setdefault(str(per),{'t':[],'b':[]})['t'].append([i,int(round(pct*100)),int(round(med[per]*(1+pr[0]))),int(round(sa[per]*100)),round(pr[0]*100,1)])
             fac[ty]=out_r
         sdump=json.dumps(fac,separators=(',',':')); tot+=len(sdump); open(f'public/mk/f-{key}.json','w').write(sdump)
