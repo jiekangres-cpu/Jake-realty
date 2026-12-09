@@ -370,7 +370,9 @@ function renderChart(){
   $('pjLatest').textContent=lp?('Latest: this project $'+num(lp[0])+' psf ('+lp[1]+')'+(ld?' · '+dLab+' $'+num(ld[0]):'')+(lr?' · '+rLab+' $'+num(lr[0]):'')+'. Median price per sq ft by half-year. Open market = resale plus sub sales.'+(AK?' Asking candle: PropertyGuru listings on '+PJASK.asof+'; the bar covers the middle half of asking prices, the thin line runs from lowest to highest, the white tick is the median.':'')):'This project has no sales for this filter. District and region lines still show.';
 }
 addEventListener('resize',()=>{if(proj&&seg)renderChart()});
-if(D.rows.length&&C.slug!=null){const top=D.rows.reduce((a,r)=>r[C.txns]>a[C.txns]?r:a,D.rows[0]); if(top[C.slug]) pickProject(top[C.slug],false);}
+if(D.rows.length&&C.slug!=null){const want=new URLSearchParams(location.search).get('p'), hit=want&&D.rows.find(r=>r[C.slug]===want);
+  if(hit){const fi=document.getElementById('pjFind'); if(fi) fi.value=hit[C.name]; pickProject(want,false); setTimeout(()=>{const c=document.getElementById('pjChartCard'); if(c) c.scrollIntoView({block:'start'})},300);}
+  else{const top=D.rows.reduce((a,r)=>r[C.txns]>a[C.txns]?r:a,D.rows[0]); if(top[C.slug]) pickProject(top[C.slug],false);}}
 
 
 // quick find: type a name, pick a suggestion, chart loads
