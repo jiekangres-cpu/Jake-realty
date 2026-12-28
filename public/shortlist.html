@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Your Condo Shortlist | Jake Yeo</title>
+<link rel="stylesheet" href="styles.css?v=20261205g">
+<script src="config.js"></script>
+<script>window.PAGE_AD='listings';</script>
+<script src="questions.js?v=20261228a"></script>
+<script>
+(function(){var id=window.SITE.metaPixelId;if(!id)return;
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init',id);fbq('track','PageView');})();
+</script>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="logo" href="index.html">JAKE <span>YEO</span></a>
+  <span style="color:var(--mute);font-size:.85rem">2 min</span>
+</div></header>
+<main class="q-shell">
+  <section id="adintro" hidden>
+    <button type="button" class="adzoom" id="adzoom" aria-label="Enlarge the ad">
+      <img id="adimg" class="adimg" alt="">
+      <span>Tap to enlarge</span>
+    </button>
+    <div class="adabout">
+      <h2>Hi, I'm Jake.</h2>
+      <p>I'm a realtor with <span data-agency></span>, a subsidiary of PropNex. I spent close to 6 years as a pricing data analyst in MNCs, and now I use my data expertise to help clients plan their property: what to buy, sell or hold, and how it fits their future housing goals.</p>
+      <button type="button" class="adzoom adzoom2" id="datazoom" aria-label="Enlarge the data snapshot">
+        <img id="dataimg" class="dataimg" alt="">
+        <span>Tap to enlarge my data</span>
+      </button>
+    </div>
+    <div class="adcta">
+      <button type="button" class="btn" id="adstart" style="width:100%">Start the questions</button>
+      <p class="fine">2 minutes, no obligation<br><span data-agency></span> · CEA Reg. <span data-reg></span></p>
+    </div>
+  </section>
+  <div id="lb" hidden><img id="lbimg" alt=""></div>
+  <div id="qform"></div>
+</main>
+<script>
+(function(){
+  var intro=window.AD_INTROS&&window.AD_INTROS[window.AD_ID], box=document.getElementById('adintro'), form=document.getElementById('qform');
+  var S=window.SITE;
+  document.querySelectorAll('[data-agency]').forEach(function(e){e.textContent=S.agency});
+  document.querySelectorAll('[data-reg]').forEach(function(e){e.textContent=S.regNo});
+  if(!intro) return;
+  var img=document.getElementById('adimg'); img.src=intro.img; img.alt=intro.alt;
+  var lb=document.getElementById('lb'), lbimg=document.getElementById('lbimg');
+  var dimg=document.getElementById('dataimg'); dimg.src=intro.dataImg; dimg.alt=intro.dataAlt;
+  function openLb(src,alt,wide,ev){lbimg.src=src; lbimg.alt=alt; lb.classList.toggle('wide',!!wide); lb.hidden=false; lb.scrollTop=0; lb.scrollLeft=0; try{window.fbq&&fbq('trackCustom',ev,{ad:window.AD_ID})}catch(_){}}
+  document.getElementById('adzoom').onclick=function(){openLb(intro.img,intro.alt,false,'AdZoom')};
+  document.getElementById('datazoom').onclick=function(){openLb(intro.dataImg,intro.dataAlt,false,'DataZoom')};
+  lb.onclick=function(){lb.hidden=true};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.hidden=true});
+  box.hidden=false; form.hidden=true; document.body.classList.add('adpage');
+  document.getElementById('adstart').onclick=function(){box.hidden=true; form.hidden=false; document.body.classList.remove('adpage'); window.scrollTo({top:0});
+    try{window.fbq&&fbq('trackCustom','AdIntroContinue',{ad:window.AD_ID})}catch(_){}};
+})();
+</script>
+<script src="form.js?v=20261228a"></script>
+</body>
+</html>
