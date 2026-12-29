@@ -43,7 +43,7 @@ function phase(name,a,b){const ch=val(b)/val(a)-1, yrs=(qi[b]-qi[a])/4, pa=(Math
 const R1=phase('Bull run 1',trough1,peak), DN=phase('Downturn',peak,trough2), RC=phase('Recovery',trough2,START), R2=phase('Latest bull run',START,lastQ);
 const pct=(x,d=1)=>(x>=0?'+':'')+(x*100).toFixed(d)+'%';
 document.getElementById('st3').textContent=pct(R2.ch,0);
-document.getElementById('st3t').textContent=`Latest bull run: ${R2.a} low (${R2.from}) to ${R2.b} (${R2.to}), about ${(R2.pa*100).toFixed(1)}% a year`;
+document.getElementById('st3t').textContent=`Rise since prices turned up in ${R2.a.slice(0,4)}, about ${Math.round(R2.pa*100)}% a year`;
 document.getElementById('runsTbl').innerHTML='<thead><tr><th>Phase</th><th>Period</th><th>Index</th><th>Change</th><th>Per year</th><th>Tightening moves</th></tr></thead><tbody>'+
   [R1,DN,RC,R2].map((r,i)=>`<tr class="${i===3?'cur':''}"><td>${r.name}</td><td>${r.a} to ${r.b}<br><small>${r.yrs.toFixed(1)} years</small></td><td>${r.from} to ${r.to}</td><td class="${r.ch<0?'neg':'pos'}">${pct(r.ch)}</td><td class="${r.pa<0?'neg':'pos'}">${pct(r.pa)}</td><td>${r.tight}</td></tr>`).join('')+'</tbody>';
 // insights

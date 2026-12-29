@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jake Yeo | Singapore Property Advisor</title>
 <meta name="description" content="Data-led property advice for Singapore buyers, upgraders and investors. Pricing analysis, exit planning and a clear next step.">
-<link rel="stylesheet" href="styles.css?v=20261205g">
+<link rel="stylesheet" href="styles.css?v=20261229c">
 <script src="config.js"></script>
 <script src="questions.js"></script>
 <script src="data.js"></script>
@@ -76,18 +76,19 @@ fbq('init',id);fbq('track','PageView');})();
   <h1 class="rv d1">Singapore's Real Estate Market</h1>
   <p class="subtitle rv d1">Every cooling measure and rule change, on the URA price index.</p>
   <p class="asof rv d1">Data is accurate as of 20th October 2026</p>
-  <p class="lead rv d2" style="margin-top:0">Each numbered line is a government measure, coloured by type: TDSR, ABSD, BSD, SSD, loan limits, the en bloc unit cap and floor-area rules. Coloured markers tighten the market, green markers ease it, and diamonds change the rules. A gold ring marks measures still in force today, and the switch below shows only those. Hover or tap a number, or tap a colour to filter.</p>
+  <p class="lead rv d2 mkshort" style="margin-top:0">Each number on the chart is a government measure. Tap a number for details, or a colour to filter.</p>
+  <p class="lead rv d2 mklong" style="margin-top:0">Each numbered line is a government measure, coloured by type: TDSR, ABSD, BSD, SSD, loan limits, the en bloc unit cap and floor-area rules. Coloured markers tighten the market, green markers ease it, and diamonds change the rules. A gold ring marks measures still in force today, and the switch below shows only those. Hover or tap a number, or tap a colour to filter.</p>
+  <div class="tiles mktiles rv d2">
+    <div class="tile"><b id="st1">+99%</b><span>Rise in private home prices since the first cooling measure in 2009</span></div>
+    <div class="tile"><b id="st2">-11.6%</b><span>Biggest fall, from 2013 to 2017</span></div>
+    <div class="tile run"><b id="st3">+61%</b><span id="st3t">Rise since prices turned up in 2020, about 6% a year</span></div>
+  </div>
   <div class="chartcard rv d3">
     <label class="switch"><input type="checkbox" id="inForceSwitch"><span class="track"><i></i></span><span class="swtxt"><b>Show only measures in force today</b><em id="inCount"></em></span></label>
     <div class="legend"><span><i class="lg line"></i>Private residential price index (2009-Q1 = 100)</span><span><i class="sh f"></i>Tightens</span><span><i class="sh r"></i>Eases</span><span><i class="sh d"></i>Rule change</span></div>
     <div id="famLegend" class="famlegend"></div>
     <div id="ppiChart"></div>
     <div id="ppiTip" class="tip" hidden></div>
-  </div>
-  <div class="tiles rv d3">
-    <div class="tile"><b id="st1">+99%</b><span>Index change from the first cooling measure (Sep 2009) to 2026-Q2</span></div>
-    <div class="tile"><b id="st2">-11.6%</b><span>Peak to trough, 2013-Q3 to 2017-Q2, the longest dip on the chart</span></div>
-    <div class="tile run"><b id="st3">+61%</b><span id="st3t">Latest bull run, since 2020-Q1</span></div>
   </div>
   <div class="runs rv d3"><h3>Bull runs compared</h3><div class="tblwrap"><table id="runsTbl"></table></div><ul class="insights" id="insights"></ul></div>
   <details class="mlist rv" id="measures" open><summary>What each number means</summary><ol id="measureList"></ol></details>
@@ -206,7 +207,7 @@ fbq('init',id);fbq('track','PageView');})();
 <a class="btn" id="stickyCta" href="#qualify">Check my options</a>
 
 <script src="projects-data.js?v=20261205"></script>
-<script src="chart.js?v=20261209a"></script>
+<script src="chart.js?v=20261229a"></script>
 <script src="projects.js"></script>
 <script src="form.js"></script>
 <script>
