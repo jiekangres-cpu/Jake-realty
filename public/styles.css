@@ -450,3 +450,5 @@ i.sw{display:inline-block;width:10px;height:10px;border-radius:2px}
 .mktiles{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 20px}.mktiles .tile{min-width:0;overflow-wrap:anywhere}
 @media(max-width:640px){.mktiles{gap:8px}.mktiles .tile{padding:12px 10px;border-radius:10px}.mktiles .tile b{font-size:1.35rem}.mktiles .tile span{font-size:.72rem;line-height:1.3;display:block}}
 .mkshort{display:none}@media(max-width:640px){.mkshort{display:block}.mklong{display:none}}
+.adlead{font-size:.95rem;color:var(--ink,#222);margin:0 0 10px;line-height:1.45;text-align:center}
+.logobtn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--gold);border-radius:999px;padding:6px 12px}.logobtn em{font-style:normal;font-weight:600;letter-spacing:0;font-size:.78rem;color:var(--gold);border-left:1px solid var(--line);padding-left:8px}.logobtn:hover{background:rgba(160,120,40,.08)}@media(max-width:600px){.logobtn{padding:5px 10px;gap:6px}.logobtn em{font-size:.72rem;padding-left:6px}}
