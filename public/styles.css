@@ -452,3 +452,8 @@ i.sw{display:inline-block;width:10px;height:10px;border-radius:2px}
 .mkshort{display:none}@media(max-width:640px){.mkshort{display:block}.mklong{display:none}}
 .adlead{font-size:.95rem;color:var(--ink,#222);margin:0 0 10px;line-height:1.45;text-align:center}
 .logobtn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--gold);border-radius:999px;padding:6px 12px}.logobtn em{font-style:normal;font-weight:600;letter-spacing:0;font-size:.78rem;color:var(--gold);border-left:1px solid var(--line);padding-left:8px}.logobtn:hover{background:rgba(160,120,40,.08)}@media(max-width:600px){.logobtn{padding:5px 10px;gap:6px}.logobtn em{font-size:.72rem;padding-left:6px}}
+.adcta{background:#1f5e3f;color:#fff;border-radius:14px 14px 0 0;padding:14px 16px 14px;margin-left:-4px;margin-right:-4px;box-shadow:0 -6px 18px rgba(20,40,30,.18)}
+.adcta .adlead{color:#fff;font-weight:500}
+.adcta .fine,.adcta .fine a{color:rgba(255,255,255,.78)}
+.adcta .btn{background:#fff;color:#1f5e3f;border-color:#fff;font-weight:700}
+.adcta .btn:hover{background:#eef6f1}
